@@ -1,0 +1,50 @@
+[
+ {
+  "key": "noisy_t16",
+  "label": "加噪 · t=16",
+  "wav": "noisy_t16.wav",
+  "score": "noisy_t16.musicxml"
+ },
+ {
+  "key": "noisy_t8",
+  "label": "加噪 · t=8",
+  "wav": "noisy_t8.wav",
+  "score": "noisy_t8.musicxml"
+ },
+ {
+  "key": "ngram_pin_t16",
+  "label": "三阶马尔可夫+钉住 · t=16",
+  "wav": "ngram_pin_t16.wav",
+  "score": "ngram_pin_t16.musicxml"
+ },
+ {
+  "key": "inpaint_t16",
+  "label": "逐步采样+钉住 · t=16",
+  "wav": "inpaint_t16.wav",
+  "score": "inpaint_t16.musicxml"
+ },
+ {
+  "key": "argmax_pin_t16",
+  "label": "取最大+钉住 · t=16",
+  "wav": "argmax_pin_t16.wav",
+  "score": "argmax_pin_t16.musicxml"
+ },
+ {
+  "key": "post_t32",
+  "label": "无条件生成 · 采样",
+  "wav": "post_t32.wav",
+  "score": "post_t32.musicxml"
+ },
+ {
+  "key": "generation_1",
+  "label": "无条件生成 · 样本 1",
+  "wav": "generation_1.wav",
+  "score": "generation_1.musicxml"
+ },
+ {
+  "key": "generation_2",
+  "label": "无条件生成 · 样本 2",
+  "wav": "generation_2.wav",
+  "score": "generation_2.musicxml"
+ }
+]

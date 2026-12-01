@@ -1,0 +1,7 @@
+# 训练与评估在 Python 3.11 + PyTorch 2.10.0+cu128 上完成（单张 RTX 3090）。
+# CPU 也能跑通全流程，只是慢；A 档 0.35M 模型在 CPU 上是分钟级。
+numpy>=1.24
+torch>=2.0
+
+# 仅 paper/make_assets.py 需要：从 results/compare.json 重画论文的图与表。
+matplotlib>=3.6

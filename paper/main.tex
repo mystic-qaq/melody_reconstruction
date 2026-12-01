@@ -1,0 +1,792 @@
+% !TEX program = xelatex
+\documentclass[11pt,a4paper]{ctexart}
+
+% ---------------------------------------------------------------- 版面
+\usepackage[left=2.5cm,right=2.5cm,top=2.6cm,bottom=2.6cm]{geometry}
+\linespread{1.32}
+\setlength{\parskip}{0.15em}
+
+% ---------------------------------------------------------------- 字体
+% 正文西文用 Palatino，中文用宋体；标题用黑体。AutoFakeBold 为宋体合成粗体。
+\setCJKmainfont{SimSun}[AutoFakeBold=2.4]
+\setCJKsansfont{SimHei}[AutoFakeBold=2.0]
+\setCJKmonofont{FangSong}
+
+% ---------------------------------------------------------------- 数学与图表
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{amsthm}
+\usepackage{mathpazo}
+\usepackage{graphicx}
+\usepackage{booktabs,multirow,threeparttable,array}
+\usepackage{float,placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing}
+\usepackage{xstring}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+
+\hypersetup{
+  pdftitle={从被扰动的谱面还原旋律：解码策略与先验规模的可分离效应},
+  pdfauthor={《音乐与数学》课程研究题 3},
+  pdfkeywords={符号音乐；离散扩散；旋律重建；解码策略；n-gram 先验；五声调式},
+}
+
+\definecolor{deep}{HTML}{1F4A78}
+\definecolor{mid}{HTML}{3F6FA8}
+\definecolor{pale}{HTML}{DCE4EE}
+\definecolor{ochre}{HTML}{C8863C}
+\definecolor{brick}{HTML}{A85B5B}
+\definecolor{ink}{HTML}{222222}
+
+\theoremstyle{definition}
+\newtheorem{proposition}{命题}[section]
+\renewcommand{\proofname}{证明}
+\renewcommand{\qedsymbol}{$\square$}
+
+\captionsetup{font=small,labelfont=bf,labelsep=quad}
+\captionsetup[table]{skip=4pt}
+\renewcommand{\arraystretch}{1.14}
+\setlength{\abovecaptionskip}{4pt}
+\setlength{\belowcaptionskip}{2pt}
+
+\ctexset{
+  section/format     = \Large\bfseries\sffamily\raggedright,
+  section/beforeskip = 16pt,
+  section/afterskip  = 7pt,
+  subsection/format  = \large\bfseries\sffamily\raggedright,
+  subsection/beforeskip = 11pt,
+  subsection/afterskip  = 5pt,
+  subsubsection/format = \normalsize\bfseries\sffamily\raggedright,
+  subsubsection/beforeskip = 9pt,
+  subsubsection/afterskip  = 4pt,
+}
+
+\newcommand{\paperauthor}{《音乐与数学》课程研究题 3}  % 改成“姓名（学号）”即可署名
+\newcommand{\abar}{\bar\alpha}
+\newcommand{\xt}{x_t}
+\newcommand{\xzero}{x_0}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\nrm}[1]{\left\lVert #1 \right\rVert}
+
+% 图表路径
+\graphicspath{{figures/}}
+
+% ======================================================================
+\pagestyle{plain}
+\begin{document}
+\thispagestyle{empty}
+
+% ---------------------------------------------------------------- 标题
+\begin{center}
+{\sffamily\bfseries\fontsize{19}{26}\selectfont 从被扰动的谱面还原旋律}\\[5pt]
+{\sffamily\bfseries\fontsize{13.5}{20}\selectfont 解码策略与先验规模的可分离效应}\\[10pt]
+{\small \paperauthor\ \ ·\ \ 2026 年 11 月}
+\end{center}
+
+\vspace{4pt}
+\noindent\rule{\linewidth}{0.6pt}
+\vspace{6pt}
+
+% ---------------------------------------------------------------- 摘要
+\noindent{\sffamily\bfseries 摘要}\quad
+{\small
+本文研究符号音乐上的一个条件推断问题：给定一段被随机扰动的旋律，能否还原它原本的样子；以及在这个还原中，“模型知道多少”与“如何使用已知信息”各自贡献多少。我们把记谱与传唱中的变形建模为离散替换信道，在 32 事件的音高—时值序列上训练时间条件 Transformer 去噪器，并构造一组 $2\times2$ 的解码选择（是否钉住未被扰动的位置、逐步或单步、采样或取最大），在 4{,}287 个测试窗上与同一推断协议的三阶 $n$-gram 后验比较；四档规模阶梯（0.35M–14.3M 参数，4.1k–36.2k 训练窗）把容量与数据两个轴分开。50\% 扰动下，最优组合的整事件准确率为 50.6\%，比原样输出高 23.5 个百分点、比三阶 $n$-gram 高 11.8 个百分点；但仅仅更换解码方式就值 13.6 至 14.8 个百分点，且该收益在四档规模上几乎不变，而把参数扩大 40 倍、训练窗扩大 8.7 倍只换来 7.2 个百分点。三项附带发现是：其一，在真正被扰动的那些位置上，模型的音高准确率从 46.0\% 单调降到 12.7\%，整体指标因未扰动位置“白送”而系统性高估了真实推断能力；其二，逐位置取最大在重建上最优，在生成上却塌缩为单音（同音率 90.8\%），同一份权重的最优解码取决于指标；其三，整事件准确率恒等于音高与时值两路准确率之积，这是因子化解码的结构性上限，而不是数据的性质。无条件生成时，模型在移调不变的音程 $n$-gram 与五声调式契合度上同时逼近留出语料，而 $n$-gram 只在前者上接近。本文因此主张：符号音乐重建的误差应被分解为“没学到”与“没用上”两部分，后者的代价与前者同量级，却常被并入模型能力一并报告。
+}
+
+\vspace{4pt}
+\noindent{\small\textbf{关键词：}\ 符号音乐；离散扩散；旋律重建；解码策略；$n$-gram 先验；五声调式}
+
+\vspace{2pt}
+\hrule height 0.4pt
+
+% ======================================================================
+\section{引言}
+
+\subsection{一个具体的场景}
+
+一首民歌在被记成谱之前，要经过好几双手：演唱者的记忆、记谱者的听辨、抄写者的笔误、整理者的取舍。结果是，今天能拿到手的谱面往往不是“原作”，而是一个被扰动过的版本：某个音高了一度，某个时值少了一拍，某处漏掉一个音，某处多出一个装饰。整理者面对的就是这样一个问题：给定一份有瑕疵的谱，能否推断它原本的样子？
+
+如果把“传唱与记谱”看成一条信道，这个问题就有了明确的形式。设原旋律为事件序列 $\xzero=(x_{0,1},\dots,x_{0,T})$，观测为 $\xt$，信道为 $q(\xt\mid\xzero)$，那么整理者要算的是后验
+\begin{equation}
+p(\xzero\mid \xt)\ \propto\ q(\xt\mid \xzero)\,p(\xzero).
+\label{eq:posterior}
+\end{equation}
+式~\eqref{eq:posterior} 把问题分成两半：先验 $p(\xzero)$ 是“什么样的旋律像民歌”，观测模型 $q(\xt\mid\xzero)$ 是“谱面如何失真”。两半都可以错，而错的代价可以分开度量——这正是本文的实验设计想要做到的事。
+
+\subsection{为什么这个问题不只是“去噪”}
+
+如果 $q$ 只是一条加性高斯信道，式~\eqref{eq:posterior} 就是标准的去噪，先验只负责平滑。音乐的情形不同，先验必须同时承担三件互不相同的事。
+
+第一是\textbf{局部统计}：相邻音程的分布高度偏斜。本文语料中，相邻两个发声音之间同音占 21.4\%，一到三个半音占 59.2\%，四到六个半音占 13.1\%，七个半音及以上只有 6.3\%。一个只学到这条统计的模型，就已经能排掉大量错误候选。
+
+第二是\textbf{全局结构}：五声调式把十二个音级分成“在内”与“在外”两类，一条旋律通常整条落在某一个五声音阶里（本文留出集中 67.3\% 的旋律完全如此）。这是跨越整段旋律的约束，任何固定阶数的 $n$-gram 都表达不了——三阶链只看前两个音，它不知道整条曲子站在哪个调上。
+
+第三是\textbf{句法与重复}：乐句的呼应、动机的再现。这一层本文没有专门建模，但它是“结构”这一概念在音乐里最顽固的部分。
+
+三者叠在一起，使“重建”成为一个相当灵敏的探针：如果模型的先验只到第一层，它在低扰动时看起来不错，在高扰动时就会露出原形；如果先验到了第二层，它能在整条旋律都模糊时仍然选对调式。第~\ref{sec:generation} 节会用生成实验把这一点单独拎出来。
+
+\subsection{一次结论反转}
+
+本文的出发点是我们在同一任务上的一次失败。早期的实现规模很小（单省语料、0.35M 参数），无论怎样调参，扩散模型的整事件准确率都不高于三阶 $n$-gram；我们一度据此认为，在符号音乐这种强局部统计的序列上，神经先验不如计数先验。
+
+后来的检查表明，问题出在推断而不是先验：那时的反向采样在每一步都对\emph{所有}位置重新掷骰，包括那些从未被扰动、本来正确的音。于是一次“重建”会把已经正确的位置改错，模型越强、采样步数越多，改坏的机会越多。把未被扰动的位置在每一步写回观测值之后，同一个检查点的整事件准确率提高了 9.6 至 10.0 个百分点（第~\ref{sec:decoding} 节），结论随之反转。
+
+这件事的意义超出一次调试。它说明在这类任务上，“模型能力”与“推断方式”是两个可以互相掩盖的误差源，而报告里通常只写前者。本文把两者拆开测量。
+
+\subsection{本文的工作}
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=2pt,topsep=2pt]
+\item \textbf{一个可控的扰动—重建框架。}采用均匀替换核：每一步以概率 $\alpha_t$ 保留原符号，否则从词表均匀重抽。这个核有一个干净的解析结构——后验是“观测值”与“模型先验”的两点混合（命题~\ref{prop:post}），反向步有闭式（式~\ref{eq:reverse}），而“某位置从未被改动”的概率恰为 $\abar_t$。于是扰动强度成为一个有精确含义、可连续扫描的变量。
+\item \textbf{一组 $2\times2$ 解码矩阵。}是否钉住已知位置 $\times$ 逐步或单步 $\times$ 采样或取最大，共十一种输出（含两种统计基线的对应变体）。所有方法读同一批受扰窗口、同一个随机种子。
+\item \textbf{四档规模阶梯。}A$\to$B 只换模型，B$\to$C 只换数据，C$\to$D 再加宽，从而把参数与数据两个轴分开。
+\item \textbf{三个可复核的观察}：解码收益与模型容量几乎无交互（第~\ref{sec:decoding} 节）；整体指标因未扰动位置而系统性高估能力（第~\ref{sec:unknown} 节）；精确匹配与轮廓一致两个指标在高扰动处给出相反排序（第~\ref{sec:divergence} 节）。
+\end{enumerate}
+
+第~\ref{sec:task} 节给出任务与记号，第~\ref{sec:method} 节是方法，第~\ref{sec:setup} 节是实验设计，第~\ref{sec:results} 节报告结果，第~\ref{sec:discussion} 节讨论，第~\ref{sec:conclusion} 节总结。
+
+% ======================================================================
+\section{任务、记号与相关工作}
+\label{sec:task}
+
+\subsection{两种信息条件}
+
+同一个“重建”任务，因为整理者掌握的信息不同，其实是两个问题。
+
+\textbf{盲重建}：只知道 $\xt$，要求 $p(\xzero\mid\xt)$。这是现实中的情形——整理者并不知道哪几个音是错的。
+
+\textbf{掩码已知的重建}：除 $\xt$ 外还知道掩码 $m\in\{0,1\}^{T}$，$m_i=1$ 表示位置 $i$ 从未被改动，要求 $p(\xzero\mid\xt,m)$。这等价于图像修复中的 inpainting。它不是现实情形，但它是一个有价值的\textbf{上界}：它把“先验有多好”从“掩码估得准不准”里分离出来。
+
+本文以第二种为主、第一种为对照。这样安排的理由在第~\ref{sec:mask} 节会展开：均匀替换核有一个特殊性质——模型看到的 $\xt$ 里并不包含“哪个位置被改过”的信息，因此掩码是一份\emph{模型输入之外}的额外信息。正因为它是外部的，我们才能把“用不用它”当作一个独立的实验因子。若改用吸收态（mask）扩散，掩码就是模型输入的一部分，这个因子便消失了。
+
+\subsection{离散扩散与掩码修复}
+
+把扩散模型用在离散序列上，核心是把高斯噪声换成对类别分布的扰动。Sohl-Dickstein 等~\cite{sohl2015} 最早给出框架，Ho 等~\cite{ho2020} 使其在图像上可行，Austin 等~\cite{austin2021} 系统整理了离散状态空间的转移核，其中两种最常用：吸收态核（以一定概率把符号换成特殊的 [MASK]）与均匀核（换成词表上的均匀分布）。本文选后者，理由有二：其一，均匀核下每个位置在任何时刻都有非零概率保留原值，因此“某位置未被改动”是一个有定义、可计算的随机变量（命题~\ref{prop:mask}），而吸收核下它等价于“是否还是 [MASK]”，直接暴露在输入里；其二，均匀核的扰动强度与 $\abar_t$ 之间是简单的余弦关系，便于把“扰动率”当作自变量扫描。
+
+修复（inpainting）方面，RePaint~\cite{lugmayr2022} 提出在每一步把已知区域写回，是本文“钉住”做法的直接来源。符号音乐上的扩散模型有 Mittal 等~\cite{mittal2021} 的工作，他们把扩散用于钢琴卷帘的生成；本文的差别在于任务是条件重建而非无条件生成，且显式地把解码策略当作变量。
+
+\subsection{统计先验与音乐认知}
+
+用计数模型预测旋律有很长的历史。Conklin 与 Witten~\cite{conklin1995} 的“多视点”系统把音高、音程、和声等多个视角的 $n$-gram 结合起来；Pearce 与 Wiggins~\cite{pearce2004} 的 IDyOM 用可变阶 $n$-gram 加心理声学权重模拟听者的期待。这类模型的一个共同优点是：它们对“局部统计”的刻画非常经济，几万条旋律就能估出可靠的三阶表；共同缺点是阶数固定，跨段的调性、句法结构无从表达。本文把三阶 $n$-gram 作为统计先验的代表，正是因为它在这条光谱的“局部”一端做到了接近极限。
+
+稀疏计数用 Jelinek--Mercer 插值平滑~\cite{jelinek1980}，混合系数在验证集上按似然选，细节见第~\ref{sec:ngram} 节。
+
+\subsection{评价}
+
+符号级评价通常报三类量：逐音精确匹配、轮廓（contour）一致、以及音程分布的统计距离。它们测量的东西并不相同：精确匹配奖励“猜对具体音高”，轮廓一致只奖励“走向对”，分布距离则完全不看单个样本。已有工作报告其中一两项就下结论，本文的第五、六节会说明这样做在多高的扰动率下会误导。
+
+% ======================================================================
+\section{方法}
+\label{sec:method}
+
+\subsection{编码}
+
+把每个音符写成一对离散符号 $x_i=(p_i,d_i)$：
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt,topsep=2pt]
+\item 音高 $p_i\in\{0,1,\dots,36\}$。$p_i=0$ 表示休止，$p_i=1,\dots,36$ 对应 MIDI 48–84（C3–C6），即 $p_i=\text{MIDI}-47$。
+\item 时值 $d_i\in\{0,\dots,15\}$，以十六分音符为单位，$d_i=0$ 表示一个十六分音符。
+\end{itemize}
+词表大小 $K_p=37$、$K_d=16$。一条旋律按 32 个事件切窗，步长 16，因此相邻窗口重叠一半。选 32 是因为它大致对应一个乐句（语料中位数约 19.5 个四分音符，即 78 个十六分音符，约 2.4 个窗），既容得下一次调式判断，又不至于让三阶 $n$-gram 的状态空间（$37^3\approx5\times10^4$）过于稀疏。
+
+两个通道各自独立地加噪、独立地计算损失。第~\ref{sec:factorization} 节会回来讨论这个选择的代价。
+
+\subsection{前向替换核}
+\label{sec:forward}
+
+记 $q(\xt\mid\xzero)=\prod_i q(x_{t,i}\mid x_{0,i})$，单点核为
+\begin{equation}
+q(x_{t}=j\mid x_{0}=i)=\abar_t\,\delta_{ij}+\frac{1-\abar_t}{K},
+\qquad \abar_t=\prod_{s=1}^{t}\alpha_s .
+\label{eq:kernel}
+\end{equation}
+即“以概率 $\abar_t$ 原样保留，否则在 $K$ 个符号上均匀重抽”。本文取 $T=32$，并令 $\abar_t=\cos^2(\pi t/2T)$；于是 $\abar_{32}=0$，最后一步的信息被完全抹去。
+
+\begin{proposition}[复合封闭]
+\label{prop:compose}
+对任意 $t,s\ge0$，$q(x_{t+s}\mid\xzero)$ 仍形如式~\eqref{eq:kernel}，参数为 $\abar_t\abar_s$。
+\end{proposition}
+\begin{proof}
+一次替换后，符号以概率 $\abar_t$ 为原值、否则为均匀。再做一次：原值以 $\abar_t\alpha_s$ 的概率存活；其余情形（概率 $1-\abar_t\alpha_s$）或者原本已被替换、或者这次被替换，两者都落在均匀分布上。故复合核的参数为 $\abar_t\alpha_s$，链式相乘即得 $\abar_t\abar_s$。
+\end{proof}
+
+这条性质的实用含义是：整条前向链只由一个标量 $\abar_t$ 参数化，“扰动强度”因此是一个一维旋钮。本文的四个实验档位取 $t=8,16,24,32$，对应扰动率 $\rho=1-\abar_t=$ 14.6\%、50.0\%、85.4\%、100\%。
+
+\begin{proposition}[掩码的边缘分布]
+\label{prop:mask}
+设 $m_i=\mathbf{1}\{\text{位置 } i \text{ 在 } 1..t \text{ 步中从未被替换}\}$，则 $\Pr(m_i=1)=\abar_t$，且各位置在给定 $\xzero$ 时独立。
+\end{proposition}
+\begin{proof}
+每一步独立地以 $\alpha_s$ 保留，故 $\Pr(m_i=1)=\prod_s\alpha_s=\abar_t$；独立性来自各位置、各步的替换决策相互独立。
+\end{proof}
+
+命题~\ref{prop:mask} 是后文“钉住”的全部依据：$\abar_t$ 既是平均保留率，也是掩码的期望密度。第~\ref{sec:unknown} 节用它把整体准确率折算成“只在被扰动位置上的准确率”。
+
+图~\ref{fig:mask} 把这条性质画了出来：每行 16 个事件，深色格是“到该步为止从未被替换”的位置，浅色格是被替换过的。深色格随 $t$ 单调减少（“一旦被替换就不再复原”，这正是复合封闭性的另一面），而且在任何一步，模型看到的 $\xt$ 里都没有“哪一格是深的”这条信息——它只能从数值本身去猜。这就是掩码作为\emph{额外信息}的含义。
+
+\begin{figure}[tbp]
+\centering
+\begin{tikzpicture}[x=0.56cm,y=0.56cm,font=\scriptsize]
+  \foreach \r/\bits/\lab/\keep in {%
+      0/1111111111111111/{$x_0$}/1.000,
+      1/1110111111011111/{$x_8$}/0.854,
+      2/1010011010011011/{$x_{16}$}/0.500,
+      3/0000010000001000/{$x_{24}$}/0.146,
+      4/0000000000000000/{$x_{32}$}/0.000}{%
+    \foreach \c in {1,...,16}{%
+      \StrChar{\bits}{\c}[\b]%
+      \pgfmathsetmacro{\xx}{\c-1}%
+      \pgfmathsetmacro{\yy}{-\r}%
+      \ifnum\b=1\relax
+        \fill[deep] (\xx,\yy) rectangle ++(0.88,0.88);
+        \draw[white,line width=0.4pt] (\xx,\yy) rectangle ++(0.88,0.88);
+      \else
+        \fill[white] (\xx,\yy) rectangle ++(0.88,0.88);
+        \draw[pale!60!black,line width=0.3pt] (\xx,\yy) rectangle ++(0.88,0.88);
+      \fi
+    }%
+    \node[anchor=east] at (-0.3,-\r+0.44) {\lab};
+    \node[anchor=west] at (16.55,-\r+0.44) {\keep};
+  }
+  \draw[-{Latex[length=2mm]},gray] (-2.3,0.44) -- (-2.3,-3.56);
+  \draw[-{Latex[length=2mm]},brick] (18.35,-3.56) -- (18.35,0.44);
+  \node[anchor=south,rotate=90] at (-2.55,-1.56) {\footnotesize 前向};
+  \node[anchor=north,rotate=90] at (18.6,-1.56) {\footnotesize 反向};
+  \node[anchor=south,gray] at (0.44,0.98) {事件 1};
+  \node[anchor=south,gray] at (15.44,0.98) {事件 16};
+  \node[anchor=south] at (17.05,0.98) {$\abar_t$};
+  % 图例
+  \fill[deep] (0,-4.62) rectangle ++(0.42,0.42);
+  \node[anchor=west] at (0.55,-4.41) {未被替换};
+  \fill[white] (3.3,-4.62) rectangle ++(0.42,0.42);
+  \draw[pale!60!black,line width=0.3pt] (3.3,-4.62) rectangle ++(0.42,0.42);
+  \node[anchor=west] at (3.85,-4.41) {已被替换};
+\end{tikzpicture}
+\caption{替换核的累计结构（示意，只画 16 个事件）。深色为“从未被替换”，其比例收敛到 $\abar_t$。深色格的逐层嵌套说明掩码随 $t$ 单调收缩：第 8 步被换掉的格，在第 16 步不可能重新变深。模型看到的只有格子里的符号，看不到深浅——因此“钉住”使用的是一份模型输入之外的观测。}
+\label{fig:mask}
+\end{figure}
+
+\subsection{后验与反向步}
+\label{sec:reverse}
+
+给定去噪器输出的边缘分布 $p_\theta(\xzero)$（各位置独立），由式~\eqref{eq:kernel} 得单点后验
+\begin{equation}
+q(x_{0}=j\mid \xt=x)\;=\;w\,\delta_{jx}+(1-w)\,p_\theta(j),
+\qquad
+w=\frac{\abar_t\,p_\theta(x)}{\abar_t\,p_\theta(x)+(1-\abar_t)/K}.
+\label{eq:post}
+\end{equation}
+\begin{proposition}
+\label{prop:post}
+式~\eqref{eq:post} 是 $q(x_0=j\mid x_t=x)\propto q(x_t=x\mid x_0=j)\,p_\theta(j)$ 的精确解。
+\end{proposition}
+\begin{proof}
+把式~\eqref{eq:kernel} 代入并按 $j=x$ 与 $j\ne x$ 分情形归一化即得。
+\end{proof}
+
+式~\eqref{eq:post} 值得停下来看一眼。$w$ 是“这个位置其实没被改过”的后验概率，它只依赖 $\abar_t$ 与模型给观测符号的概率。取 $K=37$、$\abar_t=0.5$（$t=16$），若模型认为该音有 $p_\theta(x)=0.3$ 的可能，则 $w=0.917$；若模型认为它很不可能（$p_\theta=0.05$），$w=0.649$；只有当 $p_\theta=1/K$ 时 $w$ 才降到 $0.5$。也就是说，\emph{在 50\% 扰动下，一个被模型认为“像话”的观测值有九成把握是真的}。这解释了为什么“原样输出”在中等扰动下是一个不弱的基线（整事件 27.2\%，第~\ref{sec:main} 节），也说明模型真正要做的事比“重建整条旋律”小得多：它只需要纠正那百分之几它不认的符号。
+
+要生成样本，还需要 $q(x_{t-1}\mid\xt,\xzero)$。代入式~\eqref{eq:kernel} 并对 $\xzero$ 取后验期望，得到本文实现中使用的闭式反向步：
+\begin{equation}
+p(x_{t-1}=j)\ \propto\
+\underbrace{\Big(\frac{1-\alpha_t}{K}+\alpha_t\delta_{j,x_t}\Big)}_{q(x_t\mid x_{t-1}=j)}
+\cdot
+\underbrace{\Big[\abar_{t-1}\,\tilde p(j)+\frac{1-\abar_{t-1}}{K}\Big]}_{\E_{q(\xzero\mid\xt)}\big[q(x_{t-1}=j\mid\xzero)\big]},
+\label{eq:reverse}
+\end{equation}
+其中 $\tilde p(j)=p_\theta(j)\,/\,\big[(1-\abar_t)/K+\abar_t\delta_{j,x_t}\big]$ 再整体归一化。式~\eqref{eq:reverse} 是高斯情形下 DDPM 反向步~\cite{ho2020} 在类别分布上的对应物：第一项是“当前步的观测”，第二项是“从预测的原点回推一步”。$t=1$ 时令 $p(x_0)=p_\theta$，因为 $\alpha_1\approx1$。
+
+\subsection{去噪器与训练}
+\label{sec:model}
+
+去噪器是一个时间条件 Transformer~\cite{vaswani2017}：音高嵌入与时值嵌入相加，加位置嵌入与时间步嵌入，过 $d$ 层 pre-LN 编码器（GELU、宽 $w$、$h$ 头、dropout 0.1），末端 LayerNorm 后接两个线性头，分别输出 $K_p$ 与 $K_d$ 维 logits。训练目标是两路交叉熵的平均：
+\begin{equation}
+\mathcal{L}(\theta)=\tfrac12\Big[\mathrm{CE}\big(\hat y_p,\,p\big)+\mathrm{CE}\big(\hat y_d,\,d\big)\Big].
+\label{eq:loss}
+\end{equation}
+每个 batch 现场抽 $t\sim\mathcal{U}\{1,\dots,32\}$，按 $\abar_t$ 逐位置保留或重抽（式~\eqref{eq:kernel}），因此一个模型要同时应付从 3\% 到 100\% 的所有扰动率。
+
+三项训练技巧：warmup-cosine 学习率（预热占 3\% 步数）；权重指数滑动平均（$\text{decay}=0.999$，带 $(1+\text{step})/(10+\text{step})$ 的预热，避免早期验证被初始化拖累，评估与保存都用 EMA 权重）；随机移调增广（每条样本整体平移 $s\sim\mathcal{U}\{-5,\dots,5\}$ 个半音，越界则收缩范围）。移调增广的动机是让模型学“相对结构”而非“绝对调高”，第~\ref{sec:generation} 节会看到它的副作用。
+
+\subsection{解码矩阵}
+\label{sec:decoders}
+
+“用扩散模型重建”不是一个动作，而是一族选择。本文把三个二值维度全部展开：
+
+\begin{enumerate}[leftmargin=1.5em,itemsep=1pt,topsep=2pt]
+\item \textbf{起点}：从 $\xt$ 出发跑完整的 $t$ 步反向链（\emph{逐步}），还是只做一次 $p_\theta(\xzero\mid\xt)$ 的估计（\emph{单步}）。
+\item \textbf{输出}：从后验中抽一个样本（\emph{采样}），还是逐位置取众数（\emph{取最大}）。
+\item \textbf{掩码}：忽略 $m$（\emph{不钉}），还是在每一步把 $m_i=1$ 的位置写回观测值（\emph{钉}）。
+\end{enumerate}
+
+“钉”的实现只有一行：$\text{state}\leftarrow\mathrm{where}(m,\ \xt,\ \text{state})$，在每次反向步之后执行。它的效果是把反向链从“生成”变成“修复”。
+
+两个统计基线也配上同样的“钉”变体（$n$-gram·钉、手调规则·钉），否则比较的就不是先验，而是信息差。
+
+\subsection{统计基线：三阶 $n$-gram 后验}
+\label{sec:ngram}
+
+$n$-gram 基线在训练集上估计音高的三阶转移表 $T[a,b,c]$、起始分布与时长直方图，用 Jelinek--Mercer 插值
+\begin{equation}
+p(c\mid a,b)=\lambda_3\hat p_3(c\mid a,b)+\lambda_2\hat p_2(c\mid b)+\lambda_1\hat p_1(c),
+\label{eq:jm}
+\end{equation}
+$(\lambda_3,\lambda_2)$ 在验证集上按平均对数似然从六组候选中选，得 $(0.90,0.08)$。
+
+推断走与扩散完全相同的两步：前向滤波算出 $\xt$ 已知时每个位置的边缘后验，再后向采样出 $\xzero$。因为三阶链的状态是二元组，滤波的状态是 $(a,b)$ 的联合分布，一步转移是 $O(K^2)$，整窗 $O(TK^2)$。似然项与扩散共用同一个式~\eqref{eq:kernel}：这是本文比较设计的关键——\emph{两个先验，同一观测模型，同一推断目标}，差异只能归因于先验本身。
+
+\subsection{计算代价}
+
+单窗解码：$n$-gram 约 $32\times37^2\approx4.4\times10^4$ 次乘加，纯 NumPy 实现，不需要 GPU；D 档的逐步采样要跑满 $t$ 次前向，单窗 $32$ 个位置 $\times$ 8 层注意力。在 RTX 3090 上，四档的评估与生成合计约 20 分钟，训练合计约 80 分钟。这个不对称本身也是一个结论：统计先验的代价可以忽略，神经先验的代价主要在训练而不在推断。
+
+% ======================================================================
+\section{实验设计}
+\label{sec:setup}
+
+\subsection{语料}
+\label{sec:corpus}
+
+语料取自《中国民歌集成》的数字化发行包（11 个省级卷，共 10{,}481 份 MusicXML）。清洗规则是：单声部（拒绝含和弦、多 voice、backup/forward 的谱）、无倚音、时值落在十六分音符网格上、不用微分音；连音线合并为一个音；音高必须在 C3–C6 之间；窗内至少 20 个发声音；用移调不变的指纹去重（同一条旋律在不同卷里以不同调高重复出现时只留一份）。
+
+切分以“同名组”为单位：先按曲名归一（去括号编号、全半角统一）聚组，再以 80:10:10 把\emph{组}分到训练/验证/测试。这样同一首曲子的不同记谱不会跨在训练与测试两侧。最终得到 9{,}383 首、44{,}930 个窗，测试集 948 首（4{,}287 窗）。
+
+表~\ref{tab:corpus} 对比了单省子集与全语料的规模。清洗几乎全通过：10{,}481 份源谱中只有 2 份因多声部被拒，956 份短于 32 事件。
+
+\input{tables/corpus.tex}
+
+\subsection{四档规模阶梯}
+\label{sec:ladder}
+
+为了把“参数”与“数据”分开，四档按如下方式构造：A$\to$B 只换模型（都在江苏子集上），B$\to$C 只换数据（都是 $w256$-$d6$），C$\to$D 继续加宽。四档共用同一个测试集、同一批受扰输入、同一套随机种子。超参数除宽度与层数外一致：AdamW、学习率 $8\times10^{-4}$、batch 256、300 轮、dropout 0.1、EMA 0.999、$\pm5$ 半音移调。
+
+\begin{table}[tbp]
+\centering
+\small
+\begin{threeparttable}
+\caption{四档规模阶梯。每档在验证损失最低的轮次上保存 EMA 权重，用于全部下游实验。}
+\label{tab:ladder}
+\begin{tabular}{lcccccccc}
+\toprule
+档 & 架构 $w\cdot d\cdot h$ & 参数量 & 训练窗 & 选定轮 & 验证损失 & 音高 & 时值 & 整事件\\
+\midrule
+A & $w96\cdot d3\cdot h4$ & 0.35M & 4{,}135 & 293 & 1.1880 & 59.5 & 72.7 & 43.4\\
+B & $w256\cdot d6\cdot h8$ & 4.78M & 4{,}135 & 300 & 1.1416 & 64.1 & 74.6 & 48.1\\
+C & $w256\cdot d6\cdot h8$ & 4.78M & 36{,}157 & 258 & 1.1070 & 65.9 & 75.5 & 50.1\\
+D & $w384\cdot d8\cdot h8$ & 14.26M & 36{,}157 & 270 & 1.1025 & 66.3 & 75.7 & 50.6\\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}[flushleft]\footnotesize
+\item 验证损失为每事件交叉熵（式~\eqref{eq:loss}，单位 nats）。后三列为 $t{=}16$（扰动率 50\%）、解码器“取最大·钉”的准确率（\%）。
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\subsection{指标与零模型}
+\label{sec:metrics}
+
+六个指标定义在 32 个事件的窗上，逐窗计算，再对旋律等权平均（而不是把所有音对混在一起），以免长曲主导。
+
+\begin{table}[tbp]
+\centering
+\small
+\begin{threeparttable}
+\caption{六个指标的定义、随机水平与语料参照值。随机水平取自 100\% 扰动档的“不动”输出，与词表倒数给出的理论值吻合。}
+\label{tab:metrics}
+\begin{tabular}{lp{6.3cm}cc}
+\toprule
+指标 & 定义 & 随机水平 & 语料参照\\
+\midrule
+音高准确率 & 音高符号相同的比例 & 2.7 & ---\\
+时值准确率 & 时值符号相同的比例 & 6.3 & ---\\
+整事件准确率 & 音高与时值同时相同的比例 & 0.2 & ---\\
+轮廓一致率 & 相邻两个都发声的音对中，半音差符号相同的比例 & 37.5 & ---\\
+大跳率 & 相邻发声音程中 $|\Delta|\ge7$ 半音的比例 & 68.0 & 6.3\\
+同音率 & 相邻发声音程中 $\Delta=0$ 的比例 & 2.7 & 21.4\\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}[flushleft]\footnotesize
+\item 前三行的理论随机水平为 $1/37$、$1/16$、$1/592$。轮廓行不含“语料参照”，因为完全复原时该值为 100\%。
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+为什么要有“零模型”这一栏？因为整事件准确率有一个容易被误读的性质：\emph{未扰动的位置是白送的}。50\% 扰动下，一个什么都不做的系统也有 50\% 的音高自动正确，于是 27.2\% 的整事件准确率看起来“接近三成”，实际上相对随机水平（0.2\%）高出一百多倍，却没有多少信息量。有了零模型，才能说清一个数字到底意味着什么。
+
+第二栏还有一个值得注意的现象：随机替换之后，轮廓一致率是 37.5\%，\emph{低于} 50\%。原因是语料的音程有正相关（同音 21.4\%、级进为主），而独立均匀重抽产生的是“锯齿”——相邻三点两两独立，方向呈反相关。相应地，随机替换把大跳率从语料的 6.3\% 抬到 68.0\%，把同音率从 21.4\% 压到 2.7\%。也就是说，“随机”在轮廓维度上不是中性的，而是一个\emph{主动的破坏}。这一点在第~\ref{sec:divergence} 节会再次出现。
+
+\subsection{统计推断}
+\label{sec:stats}
+
+每次评估跑 4 次重复，每次重抽一条噪声路径（即重新决定哪些位置被扰动）；模型权重固定。区间由配对 Bootstrap 给出：以“同名组”为重抽单位（同一首曲子的不同记谱高度相关，不能当作独立样本），重抽 2{,}000 次，取 2.5\% 与 97.5\% 分位。所有对比都是\emph{配对}的——同一个窗、同一条噪声路径、同一个种子，因此区间只反映“换方法”带来的差异，不掺杂样本差异。
+
+需要说明的是，本文每档只训练了一个随机种子。上述区间覆盖测试集抽样带来的不确定性，\emph{不}覆盖训练随机性；四档之间的差异（尤其 C 与 D 的 0.5 个百分点）应据此打折看待。这一点在第~\ref{sec:limits} 节列为局限。
+
+% ======================================================================
+\section{结果}
+\label{sec:results}
+
+\subsection{总表：同一份权重，十种输出}
+\label{sec:main}
+
+先看 D 档在 50\% 扰动下的全貌（表~\ref{tab:decoders}）。十行的输入完全相同，差别只在“用不用掩码”与“取众数还是采样”。
+
+\input{tables/decoders.tex}
+
+三个观察，按重要性排序。
+
+\textbf{第一，取最大比采样更适合“准确率”。}单步取最大（48.5）比单步采样（35.8）高 12.8 个百分点，配对区间 $[+12.6,+13.0]$。原因很直接：整事件准确率是逐位置的 0/1 损失，而逐位置 0/1 损失的最优解就是后验众数。这不是模型的胜利，是决策规则的胜利（第~\ref{sec:argmax} 节）。
+
+\textbf{第二，钉住已知是全部干预里最便宜的一步。}同样的逐步采样，钉住之后从 35.9 升到 45.5（$+9.6$，$[+9.4,+9.9]$）；单步采样从 35.8 升到 44.1（$+8.3$）。这一步不需要训练、不需要额外算力，只改一行代码。
+
+\textbf{第三，手调规则是先验的反面教材。}它在大跳率上最像“音乐”（2.9\%，语料 6.3\%），在整事件上却只有 16.8\%——比什么都不做（27.2\%）还低 10.4 个百分点。它的先验太光滑了：音域高斯、音程指数衰减，于是把大量正确的跳进改成了级进。加了钉住之后回到 30.7\%，仍低于 $n$-gram 的 39.0\%。\emph{先验不是越平滑越好；错了的先验比没有先验更糟。}
+
+\subsection{解码：与容量无关的那一半}
+\label{sec:decoding}
+
+把整事件准确率沿一条固定路径分解（表~\ref{tab:factor}）：“不动 $\to$ 单步采样”测模型先验的贡献，“单步采样 $\to$ 单步采样·钉”测掩码的贡献，“$\to$ 取最大·钉”测决策规则的贡献。三者之和等于相对“不动”的总增益。
+
+\input{tables/factor.tex}
+
+这张表与图~\ref{fig:ladder} 最值得注意的是\emph{最后两列的对比}。模型先验的增益随规模从 $+2.6$ 涨到 $+8.6$，翻了 3.3 倍——这符合直觉，参数和数据都多了。而解码的增益是 $+13.6$、$+14.6$、$+14.7$、$+14.8$，四档之间只差 1.2 个百分点，几乎与容量无关。若把“钉住”单独拿出来看，四档分别是 $+9.5$、$+8.8$、$+8.3$、$+8.3$：\emph{模型越小，钉住越值钱}，因为小模型更容易把已经正确的位置改坏。
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\linewidth]{ladder.pdf}
+\caption{左：四档规模在 $t{=}16$ 下的整事件准确率，四种输出方式。灰柱（不动）在四档上完全水平，因为它是同一个常数；其余三柱随规模单调上升，但柱间的高度差几乎不变。右：沿同一条解码路径的增益分解，颜色对应三个因子。橙色（模型先验）随规模变长，蓝色（钉住已知）与绿色（取最大）几乎等长。}
+\label{fig:ladder}
+\end{figure}
+
+这个“无交互”是有信息量的。它说明掩码提供的是一份\emph{与模型容量无关}的信息：不管模型多大，它都知道（或不知道）哪些位置没被改过，这份知识的价值由扰动率决定，而不是由参数量决定。第~\ref{sec:mask} 节会给出一个更精确的说法。
+
+于是有了本文最直接的一个比较：在最小的 A 档上，把解码从“不动”换成“取最大·钉”，整事件从 27.2 升到 43.4，得 $+16.2$，其中 $+13.6$ 来自解码本身；而把 A 换成 D——参数 40.5 倍、训练窗 8.7 倍——只得到 $+7.2$（43.4$\to$50.6）。\emph{在这条任务上，换一种用法比换一个模型更划算，而且便宜得多。}
+
+\subsection{扣掉白送的部分}
+\label{sec:unknown}
+
+整体准确率有一个系统性问题：它把“没被扰动所以自动正确”的位置和“被扰动后被猜对”的位置混在一起。用命题~\ref{prop:mask} 可以把两者分开：若保留率为 $\abar_t$，整体准确率 $a$ 与“只在被扰动位置上”的准确率 $a_u$ 满足 $a=\abar_t+(1-\abar_t)a_u$，故
+\begin{equation}
+a_u=\frac{a-\abar_t}{1-\abar_t}.
+\label{eq:unknown}
+\end{equation}
+
+\input{tables/unknown.tex}
+
+表~\ref{tab:unknown} 是本文最刺眼的一张表。D 档在 50\% 扰动下的音高准确率是 66.3\%，扣掉白送之后只剩 32.6\%；在 14.6\% 扰动下是 46.0\%；到 85.4\% 时降到 14.2\%。也就是说，模型真正的“猜音”能力在中等扰动下大约三中一对，而不是表面上看到的“三分之二”。
+
+$n$-gram 的对应数字是 19.9\%（50\% 扰动）与 24.8\%（14.6\%）。两者的差距在低扰动时最大（46.0 对 24.8），随扰动率升高而收窄（85.4\% 档为 14.2 对 12.2）。这符合“先验越强，越能在信息少时起作用”的直觉；同时也说明，在高扰动区，扩散模型相对 $n$-gram 的优势主要不在音高，而在时值（下文）。
+
+\subsection{规模：两个轴，边际递减}
+\label{sec:scale}
+
+表~\ref{tab:ladder} 与图~\ref{fig:training} 给出四档的训练与测试表现。A$\to$B（参数 13.6 倍）把验证损失从 1.1880 降到 1.1416，整事件从 43.4 升到 48.1；B$\to$C（数据 8.7 倍）再降到 1.1070，整事件到 50.1；C$\to$D（参数 3 倍）损失 1.1025、整事件 50.6。
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.56\linewidth]{training.pdf}
+\caption{验证集交叉熵。A 档（0.35M）在 1.19 附近早早饱和，说明容量是瓶颈；B 与 C 是同架构、不同数据，C 低约 0.035 nats；D 与 C 几乎重合，参数轴已进入平坦区。圆点为各档选定轮。}
+\label{fig:training}
+\end{figure}
+
+两条曲线在 C 之后几乎重合，是一个诚实的负结果：在 3.6 万个训练窗上，$w384$-$d8$ 相对 $w256$-$d6$ 只多值 0.5 个百分点，而参数量是 3 倍。若要继续提升，加数据或改编码（相对音程、节拍位置）比加宽更有希望。
+
+需要提醒的是，0.5 个百分点落在单种子训练的噪声范围内（第~\ref{sec:stats} 节），不宜当作“D 优于 C”的强证据；本文在后续表格中并列报告 C 与 D，正是为了让读者自行判断。
+
+\subsection{与三阶 $n$-gram 的正面对比}
+\label{sec:prior}
+
+表~\ref{tab:ngram} 是本文的主结果。两者用同一份训练数据估计/训练、同一个观测似然、同一套“滤波—采样”推断，唯一不同的是先验。
+
+\input{tables/ngram.tex}
+
+在三个可比档位上，扩散模型（取最大·钉）在四个指标上全部高于 $n$-gram：14.6\% 时整事件 86.7 对 79.3，50\% 时 50.6 对 38.8，85.4\% 时 14.8 对 10.4。配对差在 50\% 档为 $+11.8\,[+11.5,+12.1]$，相对“不动”为 $+23.5\,[+23.2,+23.7]$。
+
+增益的\emph{结构}比总量更有意思。时值的领先（$+10.9$）大于音高（$+6.3$），而音高的领先又大于轮廓（$+5.9$）。时值上的优势容易解释：$n$-gram 的时长只是一个与上下文无关的直方图，而 Transformer 能用整段的重音与句读来约束时值。音高上的优势来自更长的上下文。轮廓上的优势最小，原因在第~\ref{sec:divergence} 节。
+
+85.4\% 档出现了一个值得记录的细节：扩散的轮廓（36.8）已经与 $n$-gram（36.9）持平，且低于不动（40.1），尽管整事件高出一大截（14.8 对 10.4 对 3.4）。这个转向在下一节会放大成崩塌。
+
+\subsection{两个指标的背离}
+\label{sec:divergence}
+
+图~\ref{fig:curves} 把两个指标画在同一横轴上（扰动率），立刻可以看到它们在右端的排序相反。
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\linewidth]{curves.pdf}
+\caption{两个指标随扰动率的变化（D 档）。（a）整事件准确率：四条曲线单调下降，扩散始终最高。（b）轮廓一致率：四条曲线在 75\% 附近交汇，之后“取最大·钉”（绿）跌破“不动”（灰），并在 100\% 处跌到 21.5\%，远低于独立随机序列的 37.5\%（红虚线）。}
+\label{fig:curves}
+\end{figure}
+
+整事件维度上，扩散全程领先；轮廓维度上，它在 85.4\% 之后落到基线之下。原因见表~\ref{tab:decoders} 的同音率一列与 100\% 档的实测：取最大把同音率从语料的 21.4\% 推到 27.7\%（85.4\% 档）、90.8\%（100\% 档）。逐位置取众数会把整条旋律推向同一个音——众数是模型最自信的那个音，而在纯噪声输入下，这个音对所有位置都一样。同音率一旦到 90\%，相邻音程几乎全是 0，符号为 0，与真实轮廓的 $\pm1$ 不符，于是轮廓一致率崩到 21.5\%。
+
+反过来看，“轮廓不敏感”这个说法并不准确。轮廓对\emph{结构性错误}（塌缩、同音化、系统性反向）极其敏感，对\emph{局部一位之差}不敏感；整事件恰好相反。两个指标测量的是误差的两个正交侧面，缺一不可：
+
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt,topsep=2pt]
+\item 若只报整事件，会把“塌缩成一个音”的系统判成好模型（100\% 档的取最大：整事件 6.3\%，是“不动”的 30 倍，听起来像进步，实际输出是一条直线）。
+\item 若只报轮廓，会把“逐音都差一点”的系统判成好模型（不动基线在 50\% 档轮廓 55.4\%，看着过半，其实有一半的音是错的）。
+\end{itemize}
+
+图~\ref{fig:pianoroll} 把这两种失败放在同一段旋律上看。前四行是同一个 32 事件窗、同一条噪声路径；最后一行是无条件生成。
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.94\linewidth]{pianoroll.pdf}
+\caption{同一段旋律的五种状态（纵轴为音高，灰带为休止）。第二至四行只改动被扰动的位置，因此与输入只差 18–19 个事件；三者的区别在于“改得对不对”，而这从图上无法判断——必须看指标。最后一行是同一权重从纯噪声出发的取最大输出：32 个音收敛到同一个音高，轮廓信息完全消失，这正是图~\ref{fig:curves}(b) 右端下跌的来源。}
+\label{fig:pianoroll}
+\end{figure}
+
+\subsection{无条件生成：调式是结构性的证据}
+\label{sec:generation}
+
+重建指标奖励“抄输入”，看不出模型是否学到了语料。这一节从纯噪声采样 512 条，只比较\emph{移调不变}的统计量：相邻音程的 1/2/3-gram 与留出集的总变差距离，以及五声契合度（每条旋律最匹配的大调五声音阶能覆盖多少音、有多少条整条落在某个五声音阶内）。选移调不变的量，是因为训练用了 $\pm5$ 半音增广——模型本来就不该复现语料的绝对调高分布，比较绝对音高对它不公平。
+
+\input{tables/generation.tex}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\linewidth]{generation.pdf}
+\caption{左：音程 $n$-gram 对留出集的总变差距离（越低越好）。手调规则在三个阶数上都在 40\%–50\%，等于没有学到音程统计；A 档（0.35M）在 1-gram 上还有 27.7\%，到 B 档骤降到 5.2\%，说明小模型连局部统计都没学全。右：整条旋律落在某一五声音阶内的比例。$n$-gram 只有 38.9\%，模型 62.3\%–65.2\%，语料 67.3\%。}
+\label{fig:generation}
+\end{figure}
+
+两个读法。
+
+\textbf{其一，规模把“不像”拉成“很像”。}图~\ref{fig:generation} 左栏把这一趋势画得很直白：1-gram 距离从 A 档的 27.7\% 降到 B 档 5.2\%、C 档 1.7\%，D 档 1.9\%（略回升，在噪声范围内）。到 C 档时，模型在 1-gram 与 3-gram 上都已经优于 $n$-gram（1.7 对 3.5，10.5 对 11.2），只在 2-gram 上略逊（6.1 对 5.5）。这说明“局部统计”这一层，神经先验在数据足够时可以追平甚至超过计数先验——它并不需要显式地数。
+
+\textbf{其二，五声调式是模型的独有优势。}图~\ref{fig:generation} 右栏把这一项单独列出：整条落在某个五声音阶内的比例，模型 62.3\%–65.2\%，$n$-gram 只有 38.9\%，语料 67.3\%。三阶链只看前两个音，它不知道整条曲子站在哪个调上，于是生成到一半就“跑调”；Transformer 看得见整段 32 个事件，能维持一个全局的调性选择。这就是第~\ref{sec:task} 节所说“第二层结构”的直接证据。
+
+但这里必须紧接着说一个限制：模型的调高分布几乎是均匀的（十二个主音各占 6\%–11\%），而语料 87.7\% 的旋律以 C 为主音。这是移调增广的直接后果，不是模型的缺陷也不是优点。它意味着模型学到的是“五声音阶内部的相对结构”，而不是“民歌倾向于用什么调”。对整理工作而言，前者恰恰是更可迁移的那一半。
+
+% ======================================================================
+\section{讨论}
+\label{sec:discussion}
+
+\subsection{掩码是一份模型看不见的信息}
+\label{sec:mask}
+
+“钉住”为什么能白赚 9 个百分点？一个常见的误解是它“作弊”——把答案的一部分告诉了模型。其实不然：钉住用的掩码 $m$ 来自\emph{施加扰动的人}，不是来自模型，也不是来自数据。模型在训练与推断时都只看到 $\xt$，从未见过 $m$。所以钉住不是泄露，而是使用了一份原本被丢弃的观测。
+
+形式的说法是：不钉住时解码器在近似 $p(\xzero\mid\xt)$，钉住时在近似 $p(\xzero\mid\xt,m)$。两者相差的，正是掩码关于原旋律的条件互信息 $I(\xzero;m\mid\xt)$，也就是 $m$ 还能减少多少不确定性。这个量只由扰动率决定（命题~\ref{prop:mask}：$m$ 的密度是 $\abar_t$），与模型容量无关——这正好解释了表~\ref{tab:factor} 里“解码增益四档几乎不变”的现象。反过来，模型先验的增益取决于容量，所以它随规模变化。两个因子近似可加，是因为它们作用在不同的信息源上。
+
+这条分析也指出一个明确的改进方向：既然 $m$ 这么有用，就应该让模型\emph{看见}它。把 $m$ 作为额外输入通道（或把被扰动位置替换成 [MASK] 并显式告诉模型），模型就能学会“在已知位置输出观测值、只在未知位置做判断”，而不必依赖事后的写回。RePaint~\cite{lugmayr2022} 在图像上做的正是这件事的一个变体。本文没有做这个实验，但它是这套框架最自然的下一步。
+
+同时也要说清它的边界：本文的“重建”是\emph{掩码已知}的修复，不是盲修复。真实整理场景里没人告诉你哪几个音是错的，需要用变化检测或多次记谱比对去估 $m$。本文报告的 50.6\% 应被理解为“若掩码估得完全正确”的上界，而不是一个可以直接部署的成绩。盲重建的对应数字在同一张表里（不钉住的行），低 8 个百分点以上。
+
+\subsection{众数与样本：指标决定解码}
+\label{sec:argmax}
+
+为什么取最大在重建上赢 12.8 个百分点、在生成上却塌缩？
+
+因为两者的目标函数不同。整事件准确率是逐位置的 0/1 损失，而 0/1 损失的最小风险解就是后验众数：
+\begin{equation}
+\hat x_i=\arg\max_{j}\ p(x_{0,i}=j\mid \xt),
+\label{eq:mode}
+\end{equation}
+逐位置取最大正是它的逐点实现。而生成要求的是“从 $p(\xzero)$ 采样”，样本必须携带分布的熵。取最大把每个位置的熵都压到 0，联合分布的熵也随之归零，于是得到一条（近似）常数序列——这正是图~\ref{fig:pianoroll} 最后一行。同一份权重，两种任务，两个相反的正确答案。
+
+这件事的方法学含义是：\emph{“解码器”不是实现细节，它是任务定义的一部分}。报告“扩散模型在音乐上表现如何”而不说明解码方式，等于没有说明测量的是哪个量。本文的表~\ref{tab:decoders} 里，同一份权重、同一批输入，整事件准确率从 16.8\% 到 50.6\%；若只把解码从“不动”换成“取最大·钉”，跨度是 23.4 个百分点，仍远大于 A 档到 D 档的 7.2。
+
+\subsection{指标的三处偏差}
+\label{sec:bias}
+
+在写这份报告的过程中，我们发现三个指标各有系统性偏差，记录下来供后来者参考。
+
+\textbf{分母自选择。}轮廓一致率的分母是“两个音在\emph{干净}版本与\emph{候选}版本里都发声”的音对。若某个位置被替换成了休止，涉及它的两个音对就从分母里消失——而它们恰好是最可能出错的那两个。于是轮廓一致率被系统性抬高。粗估：50\% 扰动下约 1.3\% 的位置会变成休止，涉及约 3\% 的音对；若这些音对的真实一致率是 20\%，扣掉它们会把 55.4\% 抬到约 56.5\%。这项偏差主要由扰动率决定、与方法关系不大，因此在配对差里大体抵消；但它抬高了轮廓的绝对值，也使不同扰动率之间的横向比较失真。
+
+\textbf{符号二值化。}轮廓只看半音差的符号，于是“差一个半音”与“差一个八度”被同等计分。一个把旋律整体移高七度的输出，轮廓一致率仍是 100\%。这也是为什么本文同时报大跳率与同音率：它们能抓住符号看不见的幅度错误。
+
+\textbf{指标与目标错配。}精确匹配奖励保守——输出观测值就能拿到 50\%；音乐性奖励变化——重复观测值听起来是“卡住”。任何单一数字都无法同时表达这两件事，这也是本文坚持双指标并列的原因。
+
+\subsection{因子化解码的上限}
+\label{sec:factorization}
+
+图~\ref{fig:independence} 把 36 个（规模 $\times$ 方法 $\times$ 扰动率）组合的“音高准确率 $\times$ 时值准确率”与“整事件准确率”画在一起：所有点都落在 $y=x$ 上。
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.62\linewidth]{independence.pdf}
+\caption{整事件准确率与两路准确率之积。36 个点（4 档 $\times$ 3 种解码 $\times$ 3 个扰动率）全部落在 $y=x$ 上，最大偏离 0.6 个百分点。}
+\label{fig:independence}
+\end{figure}
+
+这不是一个关于数据的发现，而是一个关于\emph{解码结构}的事实：本文的两个输出头各自 softmax、各自采样，联合分布被强制分解为边缘之积，于是“两路都对”的概率恒等于两路概率之积，这一点与模型学到什么无关。它的实际含义是一个上限：在当前架构下，整事件准确率不可能超过 $\min(\text{音高},\text{时值})=66.3\%$，而 50.6\% 与它的差距几乎全部来自音高通道的 33.7\% 错误。
+
+要突破这个上限，需要联合解码：在 $(p,d)$ 的联合后验上做 beam search，或在训练时加入跨通道的对比项。本文没有做，但它是一个清晰的、有明确收益估算的下一步——因为语料里确实存在音高与时值的相关（长音多落在句末与长音级进上），联合建模至少有可学的结构。
+
+\subsection{局限}
+\label{sec:limits}
+
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt,topsep=2pt]
+\item \textbf{任务：掩码已知。}主结果是 oracle-mask 修复，不是盲修复；真实场景需要先估掩码。
+\item \textbf{表示：单声部、无力度、无节拍。}32 事件窗丢掉了跨段的重复结构；拍号、速度、力度都没有进入模型。对“民歌的韵味”而言这是明显的缺失。
+\item \textbf{评价：无听感实验。}所有结论都建立在符号级指标上。两个指标背离时，哪一个是“更音乐”的，需要听觉实验来裁决，本文没有做。
+\item \textbf{统计：单种子。}每档只训练一次，区间只覆盖测试集抽样，不覆盖训练随机性；C 与 D 的 0.5 个百分点差异不显著。
+\item \textbf{基线：只到三阶。}更高阶 $n$-gram 会因稀疏而退化，但可变阶（IDyOM 式）基线可能更强，本文没有实现。
+\item \textbf{增广的副作用。}移调增广让调高分布均匀化，使模型在“绝对调高”上不可比，也让五声契合度的比较只能在移调不变的量上进行。
+\end{enumerate}
+
+% ======================================================================
+\section{结论}
+\label{sec:conclusion}
+
+本文把“从被扰动的谱面还原旋律”写成一个离散序列的后验推断问题，并用一组受控实验把它的误差拆成两半。
+
+在数值上：50\% 扰动下，14.3M 参数的 Transformer 配“钉住已知 + 逐位置取众数”达到 50.6\% 的整事件准确率与 62.1\% 的轮廓一致率，比原样输出高 23.5 与 6.7 个百分点，比同一推断协议的三阶 $n$-gram 高 11.8 与 5.9 个百分点。
+
+在方法上，三条结论比数字更重要。
+
+\textbf{其一，“用不用已知信息”与“模型知道多少”是两个独立的误差源，且前者更便宜。}解码路径的收益在四档规模上稳定在 13.6–14.8 个百分点，与容量几乎无交互；而把参数扩大 40 倍、数据扩大 8.7 倍只得到 7.2 个百分点。这不是说规模无用——模型先验的增益确实从 2.6 涨到 8.6——而是说，在报告“模型能力”之前，先要把推断方式固定下来，否则测到的是两者的混合物。我们最初那次“扩散不如 $n$-gram”的结论，就是这种混合物的产物。
+
+\textbf{其二，单一指标会系统性地误导。}整事件准确率因未扰动位置而高估能力（66.3\% 的表面数字对应 32.6\% 的真实猜音率），轮廓一致率又对局部误差不敏感、对结构性塌缩过敏。两者在扰动率超过 85\% 时排序相反。任何关于“音乐生成质量”的结论，都应当至少报告一对正交的指标，并说明随机水平。
+
+\textbf{其三，模型的优势在结构层，而不在统计层。}在局部音程统计上，足够大的 Transformer 至多略优于 $n$-gram（1-gram 1.7\% 对 3.5\%，2-gram 6.1\% 对 5.5\%，3-gram 10.5\% 对 11.2\%）；真正的差距出现在五声调式：62.3\%–65.2\% 对 38.9\%，而语料是 67.3\%。这提示，评价符号音乐模型时，把“局部统计拟合得好不好”当作主要标准，可能刚好测在了神经模型最不吃亏的地方。
+
+顺着这三条往下，最自然的三个方向是：让模型看见掩码而不是事后写回；用联合解码突破因子化的上限；以及在真实的盲修复设定下，把掩码估计的误差纳入进来。这三个方向都不需要更大的模型，只需要把“已知”用得更彻底。
+
+\vspace{4pt}
+\begin{center}
+\rule{0.32\linewidth}{0.4pt}
+\end{center}
+\vspace{-2pt}
+{\small\noindent\textbf{致谢}\quad 感谢课程教师对初稿的批评——“不像一份完整的实验报告”——正是这句话促成了这次重写。数据来自《中国民歌集成》数字化发行包；实验在单张 RTX 3090 上完成。}
+
+% ======================================================================
+\appendix
+
+\section{完整解码器矩阵}
+\label{app:full}
+
+表~\ref{tab:full} 给出四档规模、十一种输出在 $t{=}16$ 下的整事件准确率与轮廓一致率。每一行读下去是规模效应，每一列读下去是解码效应；两者的量级对比一目了然。
+
+\input{tables/full.tex}
+
+\section{复现}
+\label{app:repro}
+
+全部代码、结果与音频随报告提交。主流程如下（Python 3.11、PyTorch 2.10、NumPy）：
+
+{\footnotesize
+\begin{verbatim}
+python prepare.py  --archives archives --out data
+python train.py --epochs 300 --width 384 --depth 8 --heads 8 \
+                --train-volumes all --out runs/D_w384_all
+python evaluate.py --checkpoint runs/D_w384_all/checkpoint.pt \
+                   --out output/D_w384_all --repeats 4
+python sample.py --checkpoint runs/D_w384_all/checkpoint.pt \
+                 --out output/D_w384_all/gen --count 512
+python collect.py && python build_report.py
+\end{verbatim}
+}
+
+四档训练合计约 80 分钟（含 GPU 争用），评估与生成约 20 分钟，均在单张 RTX 3090 上完成。语料与权重不进仓库，但 \texttt{prepare.py} 会用 SHA-256 校验 11 个发行包，保证任何人在拿到原始包后能重建同一份语料（\texttt{corpus\_sha256} 记录在 \texttt{corpus.json} 中，检查点里也存了同一哈希，加载时会核对）。
+
+\begin{table}[H]
+\centering
+\small
+\begin{threeparttable}
+\caption{代码结构与职责。}
+\label{tab:code}
+\begin{tabular}{ll}
+\toprule
+文件 & 职责\\
+\midrule
+\texttt{melody.py} & 编码、前向替换核、累计 keep 掩码、手调规则先验\\
+\texttt{diffusion.py} & Transformer 去噪器、EMA、闭式反向步、钉住式修复\\
+\texttt{ngram.py} & 三阶 $n$-gram 估计、JM 插值、前向滤波 + 后向采样\\
+\texttt{prepare.py} & 11 个省级包 $\to$ 统一语料（含 SHA-256 校验）\\
+\texttt{train.py} & 训练（warmup-cosine、EMA、移调增广）\\
+\texttt{evaluate.py} & 配对评估：11 种输出 $\times$ 4 档扰动 $\times$ 4 次重复\\
+\texttt{sample.py} & 无条件生成与分布指标（区间 $n$-gram、五声）\\
+\texttt{examples.py} & 导出 WAV 与 MusicXML\\
+\texttt{collect.py} / \texttt{build\_report.py} & 汇总与排版\\
+\bottomrule
+\end{tabular}
+\end{threeparttable}
+\end{table}
+
+\section{试听与乐谱}
+\label{app:media}
+
+符号指标说不出“听起来怎样”。随报告提供 8 段音频（16 kHz 单声道，108 四分音符/分钟）与对应的 MusicXML，可用 Verovio 或 MuseScore 打开：
+
+\begin{table}[H]
+\centering
+\small
+\begin{threeparttable}
+\caption{试听材料。全部取自同一个测试片段（$t{=}16$ 为主），便于横向比较。}
+\label{tab:media}
+\begin{tabular}{lll}
+\toprule
+文件 & 内容 & 建议听什么\\
+\midrule
+\texttt{noisy\_t8} & 14.6\% 扰动 & 几乎完整，个别音“走音”\\
+\texttt{noisy\_t16} & 50\% 扰动 & 轮廓还在，具体音高多半是错的\\
+\texttt{ngram\_pin\_t16} & 三阶 $n$-gram·钉 & 走向合理，但句内常“绕回”同一个音\\
+\texttt{inpaint\_t16} & 逐步采样·钉 & 跳进更自然，句末有收束\\
+\texttt{argmax\_pin\_t16} & 取最大·钉 & 指标最好，听感偏“平”\\
+\texttt{post\_t32} & 无条件生成（采样） & 有调式感，句法松散\\
+\texttt{generation\_1/2} & 无条件生成（两条） & 可对比“像不像民歌”\\
+\bottomrule
+\end{tabular}
+\end{threeparttable}
+\end{table}
+
+对齐时请按\emph{事件序号}而不是秒数：时值会被重建改变，同一序号在不同版本里的绝对时间不同。
+
+% ======================================================================
+\begin{thebibliography}{99}
+\small
+\setlength{\itemsep}{1pt}
+
+\bibitem{sohl2015} J.~Sohl-Dickstein, E.~Weiss, N.~Maheswaranathan, S.~Ganguli.
+Deep unsupervised learning using nonequilibrium thermodynamics.
+In \emph{Proc. ICML}, 2015.
+
+\bibitem{ho2020} J.~Ho, A.~Jain, P.~Abbeel.
+Denoising diffusion probabilistic models.
+In \emph{Proc. NeurIPS}, 2020.
+
+\bibitem{austin2021} J.~Austin, D.~Johnson, J.~Ho, D.~Tarlow, R.~van den Berg.
+Structured denoising diffusion models in discrete state-spaces.
+In \emph{Proc. NeurIPS}, 2021.
+
+\bibitem{lugmayr2022} A.~Lugmayr, M.~Danelljan, A.~Romero, F.~Yu, R.~Timofte, L.~Van~Gool.
+RePaint: Inpainting using denoising diffusion probabilistic models.
+In \emph{Proc. CVPR}, 2022.
+
+\bibitem{mittal2021} G.~Mittal, J.~Engel, C.~Hawthorne, I.~Simon.
+Symbolic music generation with diffusion models.
+In \emph{Proc. ISMIR}, 2021.
+
+\bibitem{vaswani2017} A.~Vaswani, N.~Shazeer, N.~Parmar, et al.
+Attention is all you need.
+In \emph{Proc. NeurIPS}, 2017.
+
+\bibitem{conklin1995} D.~Conklin, I.~H.~Witten.
+Multiple viewpoint systems for music prediction.
+\emph{Journal of New Music Research}, 24(1):51--73, 1995.
+
+\bibitem{pearce2004} M.~T.~Pearce, G.~A.~Wiggins.
+Improved methods for statistical modelling of monophonic music.
+\emph{Journal of New Music Research}, 33(4):367--385, 2004.
+
+\bibitem{jelinek1980} F.~Jelinek, R.~L.~Mercer.
+Interpolated estimation of Markov source parameters from sparse data.
+In \emph{Proc. Workshop on Pattern Recognition in Practice}, 1980.
+
+\bibitem{efron1993} B.~Efron, R.~J.~Tibshirani.
+\emph{An Introduction to the Bootstrap}. Chapman \& Hall, 1993.
+
+\bibitem{temperley2001} D.~Temperley.
+\emph{The Cognition of Basic Musical Structures}. MIT Press, 2001.
+
+\bibitem{huron2006} D.~Huron.
+\emph{Sweet Anticipation: Music and the Psychology of Expectation}. MIT Press, 2006.
+
+\bibitem{acfs} Anthology of Chinese Folk Songs, 数字化发行包 v261104.
+\url{https://github.com/m-july/Anthology-of-Chinese-Folk-Songs}.
+
+\end{thebibliography}
+
+\end{document}

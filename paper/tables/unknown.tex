@@ -1,0 +1,21 @@
+\begin{table}[tbp]
+\centering
+\small
+\begin{threeparttable}
+\caption{只在“被扰动的位置”上统计的准确率（D 档）。整体准确率以 $\bar\alpha_t$ 的比例由未扰动位置白送，掩盖了真正的推断能力；本表用$(\text{整体}-\bar\alpha_t)/(1-\bar\alpha_t)$ 把白送的部分扣掉。}
+\label{tab:unknown}
+\begin{tabular}{lcccc}
+\toprule
+扰动率 & 三阶 $n$-gram·钉 & 逐步采样·钉 & 取最大·钉 & 随机水平\\
+\midrule
+14.6\% & 24.8 & 37.2 & 46.0 & 2.7\\
+50.0\% & 19.9 & 25.8 & 32.6 & 2.7\\
+85.4\% & 12.2 & 12.3 & 14.2 & 2.7\\
+100.0\% & 10.0 & 4.7 & 12.7 & 2.7\\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}[flushleft]\footnotesize
+\item 指标为音高准确率；随机水平为词表大小的倒数 $1/37$。所用 $\bar\alpha_t$ 为该档的期望保留比例，因此本表是期望意义上的精确分解。最后一档已无任何已知信息，等同于无条件生成。
+\end{tablenotes}
+\end{threeparttable}
+\end{table}

@@ -1,0 +1,25 @@
+\begin{table}[tbp]
+\centering
+\footnotesize
+\begin{threeparttable}
+\caption{无条件生成。512 条旋律与留出测试集（4{,}287 条）在三个移调不变的统计量上比较：相邻音程的 $n$-gram 总变差距离、五声契合度，以及长度。}
+\label{tab:generation}
+\begin{tabular}{lccccccc}
+\toprule
+生成器 & 1-gram & 2-gram & 3-gram & 五声覆盖 & 完全契合 & 平均拍数 & 非训练复制\\
+\midrule
+手调规则 & 38.5 & 50.5 & 50.9 & 56.0 & 0.0 & 38.5 & 100\%\\
+三阶 $n$-gram & 3.5 & 5.5 & 11.2 & 96.0 & 38.9 & 19.6 & 100\%\\
+A 档（0.35M，江苏） & 27.7 & 33.7 & 34.5 & 96.6 & 38.3 & 18.4 & 100\%\\
+B 档（4.78M，江苏） & 5.2 & 11.5 & 16.7 & 98.4 & 65.2 & 18.1 & 100\%\\
+C 档（4.78M，全语料） & 1.7 & 6.1 & 10.5 & 97.8 & 62.3 & 19.3 & 100\%\\
+D 档（14.3M，全语料） & 1.9 & 5.5 & 10.3 & 97.8 & 63.7 & 19.2 & 100\%\\
+\midrule
+留出测试集（参照） & 0 & 0 & 0 & 97.9 & 67.3 & 19.5 & ---\\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}[flushleft]\footnotesize
+\item 总变差距离越低越接近留出语料；五声覆盖指最匹配的大调五声音阶能覆盖的音符比例，完全契合指整条旋律落在某一五声音阶内；非训练复制为移调不变指纹不在训练集中的比例。
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
