@@ -82,8 +82,9 @@ python paper/make_assets.py
 ```
 
 脚本从 `results/compare.json` 重画论文的 6 张图（PDF + PNG）与 7 张表，写到 `paper/figures/`、
-`paper/tables/`。**论文正文没有一个手抄的数字**：所有数值都从这份 JSON 读出，或由文中写明的公式
-（如“未知位置准确率” `(a − ᾱ_t)/(1 − ᾱ_t)`）现场算出。
+`paper/tables/`。正文与结果表中的数值都从这份 JSON 读出，或由文中写明的公式（如“未知位置准确率”
+`(a − ᾱ_t)/(1 − ᾱ_t)`）现场算出。唯一的例外是表 1 的语料计数——它来自 `prepare.py` 写出的
+`corpus.json`，因为语料不随仓库分发、无法现场重算，所以在 `make_assets.py` 里作为常量保存。
 
 ### 跑单元检查（不需要数据，不需要 GPU）
 

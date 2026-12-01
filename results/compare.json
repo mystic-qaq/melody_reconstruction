@@ -43289,12 +43289,13 @@
   "noisy",
   "rule",
   "ngram",
-  "ngram_pin",
   "step",
-  "inpaint",
   "post",
-  "post_pin",
   "argmax",
+  "rule_pin",
+  "ngram_pin",
+  "inpaint",
+  "post_pin",
   "argmax_pin"
  ]
 }

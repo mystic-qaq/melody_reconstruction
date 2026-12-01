@@ -21,8 +21,8 @@ tectonic -X compile main.tex        # 推荐：单文件、自动拉包
 
 ## 重新生成图表
 
-所有图与表都由 `../results/compare.json`（及 `../results/D_w384_all.json` 的语料分布）生成，
-没有手抄的数字：
+图与结果表都由 `../results/compare.json`（及 `../results/D_w384_all.json` 的语料分布）生成，
+没有手抄的数字；表 1 的语料计数例外，它来自 `prepare.py` 的 `corpus.json`，在脚本中作常量保存：
 
 ```bash
 python make_assets.py
