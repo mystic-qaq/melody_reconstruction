@@ -828,15 +828,18 @@ def tab_baselines(derived: dict) -> None:
             labels.get(record["method"], record["method"]), "无",
             f"{record['style_top1']*100:.1f}", f"{record['distance_interval_tv']:.3f}",
             f"{record['distance_duration_tv']:.3f}"])) + " \\\\")
+    grouped: dict[tuple[str, bool], list[dict]] = defaultdict(list)
     for record in gen:
-        if record["steps"] != "steps32":
-            continue
+        if record["steps"] == "steps32":
+            grouped[(record["encoding"], "_P_" in record["run"])].append(record)
+    for (encoding, condition), records in sorted(
+            grouped.items(), key=lambda item: (item[0][0] != "gene", not item[0][1])):
         rows.append((" & ".join([
-            f"扩散（{ENCODING_LABEL[record['encoding']]}·"
-            f"{'P' if '_P_' in record['run'] else 'A'}）",
-            "有" if "_P_" in record["run"] else "无",
-            f"{record['style_top1']*100:.1f}", f"{record['distance_interval_tv']:.3f}",
-            f"{record['distance_duration_tv']:.3f}"])) + " \\\\")
+            f"扩散（{ENCODING_LABEL[encoding]}·{'P' if condition else 'A'}）",
+            "有" if condition else "无",
+            f"{np.mean([r['style_top1'] for r in records])*100:.1f}",
+            f"{np.mean([r['distance_interval_tv'] for r in records]):.3f}",
+            f"{np.mean([r['distance_duration_tv'] for r in records]):.3f}"])) + " \\\\")
     write("tab_baselines.tex", f"""\\begin{{table}}[htbp]
 \\centering
 \\caption{{课堂四章的生成器放在同一张表里。“条件”一列说明该方法是否收到了省份；
