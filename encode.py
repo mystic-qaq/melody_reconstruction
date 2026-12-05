@@ -33,7 +33,6 @@ def window_song(arrays: dict, index: int, kind: str, length: int, stride: int):
     begin, end = arrays["offset"][index], arrays["offset"][index + 1]
     block = arrays["notes"][begin:end]
     midi, ticks = block[:, 0].astype(np.int16), block[:, 1].astype(np.int16)
-    unit = 1 if kind == "gene" else 1        # one cell, or one event
     total = len(midi) if kind == "event" else int(ticks.sum())
     if kind == "gene":
         full = encode("gene", midi, ticks)

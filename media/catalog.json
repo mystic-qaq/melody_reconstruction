@@ -1,38 +1,38 @@
 {
  "01_reference": {
-  "notes": 2,
-  "ticks": 65
+  "notes": 30,
+  "ticks": 70
  },
  "02_noisy_t16": {
-  "notes": 2,
-  "ticks": 60
+  "notes": 32,
+  "ticks": 46
  },
  "03_reconstruct_P": {
-  "notes": 2,
-  "ticks": 65
- },
- "04_reconstruct_A": {
-  "notes": 2,
-  "ticks": 65
- },
- "05_generated_P_shaanxi": {
-  "notes": 2,
-  "ticks": 54
- },
- "06_generated_P_jiangsu": {
-  "notes": 2,
+  "notes": 32,
   "ticks": 71
  },
+ "04_reconstruct_A": {
+  "notes": 31,
+  "ticks": 71
+ },
+ "05_generated_P_shaanxi": {
+  "notes": 14,
+  "ticks": 71
+ },
+ "06_generated_P_jiangsu": {
+  "notes": 28,
+  "ticks": 72
+ },
  "07_generated_A": {
-  "notes": 2,
-  "ticks": 63
+  "notes": 23,
+  "ticks": 70
  },
  "08_markov3": {
-  "notes": 2,
-  "ticks": 79
+  "notes": 32,
+  "ticks": 32
  },
  "09_genetic": {
-  "notes": 2,
-  "ticks": 2
+  "notes": 21,
+  "ticks": 69
  }
 }

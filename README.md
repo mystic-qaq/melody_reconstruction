@@ -2,7 +2,7 @@
 
 **符号扩散模型中的编码、条件与地域风格** · 《音乐与数学》课程研究题 3
 
-[论文 PDF](paper/main.pdf) ｜ [LaTeX 源文件](paper/main.tex) ｜ [结果数据](paper/derived.json) ｜ [试听材料](media/) ｜ [听感实验](listening/index.html)
+[论文 PDF](paper/main.pdf) ｜ [LaTeX 源文件](paper/main.tex) ｜ [结果数据](paper/derived.json) ｜ [试听材料](media/) ｜ [听感实验](listening/public/index.html)
 
 ---
 
@@ -36,7 +36,7 @@
   token 预算（网格约 **2.5 倍**）与时间轴的稳定性。网格还多一样好处：词表 39 个符号，
   精确的 $n$-gram 后验对照因此可行。
 - **重建要看“被改动的格子”。** 50% 扰动下整音符准确率 27.9% 对“不动”的 25.8%，差别很小；
-  但只统计被改动的格，模型 **31.4%** 对“不动”的 **3.1%**——在真正需要推断的地方好一个数量级。
+  但只统计被改动的格，模型 **29.9%** 对“不动”的 **0.0%**（按定义一格也恢复不了）——在真正需要推断的地方，模型确实在推断而不是在抄。
 - **共同的天花板在调式。** 音程分布与语料的距离只有 **0.042**，音级分布却是 **0.215**：
   模型学会了“怎么走”，没学会“在哪个调上唱”。
 - **本文不使用“已知哪些位置被改动”的修复设定。** 重建就是加噪再去噪，与作业要求一致。
@@ -63,7 +63,7 @@
 ├── results/             省份可辨识度预检 + 尺子（province_probe.npz）
 ├── output/              每个运行的生成样本与重建指标；paper/derived.json 是全文数字的唯一来源
 ├── media/               9 段试听音频（22.05 kHz）与对应 MusicXML
-├── listening/           双盲试听装置（静态 HTML + 浏览器内合成）、刺激、分析与键
+├── listening/           双盲试听装置：public/（页面+刺激，唯一被服务的目录）、key.json（答案键）、分析与回收
 ├── docs/corpus.md       语料下载地址与 11 个发行包的 SHA-256
 ├── tests/               编码、指标、采样器与条件接线的单元检查（不需要数据，不需要 GPU）
 │
@@ -119,7 +119,7 @@ python -m unittest discover -s tests -t .
 ```bash
 python prepare.py --archives archives --out data
 python encode.py  --data data
-python jobs.py                     # 8 个主模型 + 3 个附录运行，自动分配 GPU
+python jobs.py                     # 8 个主模型 + 4 个附录运行，自动分配 GPU
 python jobs_eval.py                # 生成、重建、指标、可控性
 python baselines.py --out output/baseline
 python collect.py --output output --out paper/derived.json
@@ -128,17 +128,20 @@ python paper/make_assets.py --figures
 cd paper && tectonic -X compile main.tex
 ```
 
-八个主模型各 240 轮，在 8 张 RTX 3090 上并行约 1 小时；评测与生成约 20 分钟。
+八个主模型上限 240 轮（event·P·s4721 启动较早，跑到 283/350，检查点同样由验证集选出），
+在 8 张 RTX 3090 上并行约 1 小时；评测与生成约 20 分钟。
 
 ### 听感实验
 
 ```bash
-python -m http.server -d listening 8000
+python -m http.server -d listening/public 8000
 ```
 
-打开 `http://localhost:8000`。页面只读 `stimuli.json`（音符序列），不读 `key.json`（方法标签），
+打开 `http://localhost:8000`。只服务 `listening/public/`（页面 + `stimuli.json` 音符序列）；
+答案键 `listening/key.json` 在被服务目录之外，听者拿不到方法标签。
 音频由 WebAudio 现场合成，所以仓库里不需要存几十兆音频。听者结束时导出 CSV 放进
-`listening/responses/`，再运行 `python listening/analyze.py`。
+`listening/responses/`，再运行 `python listening/analyze.py`（听者级符号检验、聚类自助 CI、
+Fleiss κ、受训/未受训分层与 Fisher 精确检验）。
 
 ## 实验设置
 

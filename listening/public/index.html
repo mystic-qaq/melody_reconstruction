@@ -82,7 +82,7 @@
 "use strict";
 const STATE_KEY = "music-math-listening-v3";
 let design = null, listener = "", trained = null, answers = {}, index = 0;
-let audio = null, playing = false, shownAt = 0;
+let audio = null, playing = false;
 
 /* ---------------------------------------------------------------- audio */
 function context(){
@@ -239,11 +239,10 @@ function render(){
   stage.querySelectorAll("[data-pick]").forEach(node => {
     node.onclick = () => {
       answers[item.id] = Number(node.dataset.pick);
-      answers[item.id + ":ms"] = Math.round((Date.now() - shownAt) / 100) / 10;
+      answers[item.id + ":ms"] = Math.round((Date.now() - item.shownAt) / 100) / 10;
       answers[item.id + ":conf"] = answers[item.id + ":conf"] || 3;
       save();
       index += 1;
-      shownAt = 0;
       render();
     };
   });
@@ -263,7 +262,7 @@ async function init(){
     document.getElementById("intro").innerHTML =
       '<h2>需要通过本地服务器打开</h2>' +
       '<p class="hint">浏览器不允许直接从文件读取 stimuli.json。' +
-      '在仓库根目录运行 <code>python -m http.server -d listening 8000</code>，' +
+      '在仓库根目录运行 <code>python -m http.server -d listening/public 8000</code>，' +
       '再打开 <code>http://localhost:8000</code>。</p>';
     return;
   }
@@ -298,7 +297,7 @@ async function init(){
   });
   startButton.onclick = () => {
     applyOrder();
-    answers = {}; index = 0; shownAt = 0;
+    answers = {}; index = 0;
     save();
     document.getElementById("intro").style.display = "none";
     document.getElementById("stage").style.display = "";

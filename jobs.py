@@ -89,7 +89,7 @@ def main(argv=None) -> int:
             command = [arguments.python, "-u", "train.py", "--epochs", str(arguments.epochs),
                        "--out", f"runs/{name}", "--resume"] + extra
             if arguments.dry_run:
-                print(f"[dry] gpu {gpu} ({used} MiB used) {' '.join(command)}")
+                print(f"[dry] gpu {gpu} ({memory[gpu]} MiB free) {' '.join(command)}")
                 continue
             environment = dict(os.environ, CUDA_VISIBLE_DEVICES=str(gpu))
             log = open(root / "logs" / f"{name}.log", "w", encoding="utf-8")

@@ -247,15 +247,9 @@ def schedule(total: int, steps: int) -> list[int]:
 @torch.inference_mode()
 def reverse_path(model: Denoiser, noisy: torch.Tensor, start: int, rng: torch.Generator,
                  province: torch.Tensor | None = None, shift: torch.Tensor | None = None,
-                 keep_condition: dict[int, tuple[torch.Tensor, torch.Tensor]] | None = None,
                  temperature: float = 1.0, save_at: tuple[int, ...] = (0,),
                  steps: int | None = None) -> dict[int, torch.Tensor]:
-    """Ancestral sampling from x_start, optionally with pinned observations.
-
-    ``keep_condition`` maps a step to (values, mask): positions written back after each
-    update.  It is used only for the inpainting side branch, never for the headline
-    generation or reconstruction results.
-    """
+    """Ancestral sampling from x_start; the model only ever sees the noisy tokens."""
     state = noisy
     snapshots = {start: state} if start in save_at else {}
     checkpoints = schedule(start, steps) if steps else list(range(start, 0, -1))
@@ -268,9 +262,6 @@ def reverse_path(model: Denoiser, noisy: torch.Tensor, start: int, rng: torch.Ge
         probability = reverse_probabilities(
             logits.float().softmax(dim=-1), state, float(ALPHA_BAR[t]), float(ALPHA_BAR[target]))
         state = torch.multinomial(probability.flatten(0, 1), 1, generator=rng).reshape(state.shape)
-        if keep_condition is not None and t in keep_condition:
-            values, mask = keep_condition[t]
-            state = torch.where(mask, values, state)
         if target in save_at:
             snapshots[target] = state
     return snapshots

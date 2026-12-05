@@ -32,11 +32,11 @@ def main(arguments) -> None:
     rows = []
     for path in sorted(arguments.output.glob("*/history.json")):
         payload = json.loads(path.read_text(encoding="utf-8"))
-        rows.append((payload["run"], command(payload["config"], path.parent)))
+        rows.append((payload["run"], command(payload["config"], path)))
     if not rows:
         raise SystemExit("no history.json found")
     body = "\n".join(
-        "\\texttt{\\small " + name + "} & \\texttt{\\scriptsize " +
+        "\\texttt{\\small " + name.replace("_", "\\_") + "} & \\texttt{\\scriptsize " +
         command_text.replace("_", "\\_") + "} \\\\" for name, command_text in rows)
     text = f"""\\begin{{table}}[htbp]
 \\centering
@@ -52,7 +52,7 @@ def main(arguments) -> None:
 \\end{{tabular}}
 \\end{{table}}
 """
-    arguments.out.write_text(text, encoding="utf-8")
+    arguments.out.write_text(text, encoding="utf-8", newline="\n")
     print(f"{len(rows)} commands written to {arguments.out}")
 
 

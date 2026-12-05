@@ -195,21 +195,6 @@ def noise_path(clean: np.ndarray, rng: np.random.Generator, vocab: int, levels=L
     return path
 
 
-def noise_path_with_mask(clean: np.ndarray, rng: np.random.Generator, vocab: int, levels=LEVELS):
-    """Forward trajectory plus the cumulative "never replaced" mask at each level."""
-    path = {0: clean}
-    known = {0: np.ones(clean.shape, dtype=bool)}
-    state = clean
-    cumulative = np.ones(clean.shape, dtype=bool)
-    for t, alpha_t in enumerate(ALPHA, start=1):
-        state, keep = reset_tokens(state, alpha_t, rng, vocab)
-        cumulative &= keep
-        if t in levels:
-            path[t] = state
-            known[t] = cumulative.copy()
-    return path, known
-
-
 def sample_categorical(weights: np.ndarray, rng: np.random.Generator) -> np.ndarray:
     cumulative = np.cumsum(weights, axis=-1)
     threshold = rng.random(weights.shape[:-1]) * cumulative[..., -1]

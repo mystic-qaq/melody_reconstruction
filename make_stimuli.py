@@ -2,9 +2,10 @@
 
 Two outputs:
 
-``listening/stimuli.json``
+``listening/public/stimuli.json``
     What the page loads.  Note sequences only -- no method names, no province labels for the
     options -- so the page cannot leak the answer even if a listener reads its source.
+    Only ``listening/public/`` is meant to be served; the key stays outside the web root.
 
 ``listening/key.json``
     What the analysis reads.  For each item: which method produced which slot and which
@@ -104,7 +105,8 @@ def build(arguments) -> None:
     # ---------------------------------------------------------------- T3
     for index in range(8):
         province = picks[index]
-        slot = int(np.flatnonzero(p_province == province)[index])
+        # offset by 8 so T3 never reuses the T2 melodies (exposure / memory confound)
+        slot = int(np.flatnonzero(p_province == province)[index + 8])
         items.append({
             "id": f"T3-{index+1:02d}", "kind": "natural",
             "options": [{"notes": pair(*decode("gene", p_gen[slot]))},
@@ -125,11 +127,13 @@ def build(arguments) -> None:
          "items": [item for item in items if item["id"].startswith("T3")]},
     ]
     arguments.listening.mkdir(parents=True, exist_ok=True)
-    (arguments.listening / "stimuli.json").write_text(
+    public = arguments.listening / "public"
+    public.mkdir(parents=True, exist_ok=True)
+    (public / "stimuli.json").write_text(
         json.dumps({"bpm": BPM, "blocks": blocks}, ensure_ascii=False), encoding="utf-8")
     (arguments.listening / "key.json").write_text(
         json.dumps({"bpm": BPM, "items": key}, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"{len(items)} items written to {arguments.listening}")
+    print(f"{len(items)} items written to {public} (key kept outside the web root)")
 
     # ---------------------------------------------------------------- media
     media = arguments.media
@@ -149,7 +153,8 @@ def build(arguments) -> None:
         write_wav(midi, ticks, media / f"{name}.wav", bpm=BPM)
         write_musicxml(midi, ticks, name, media / f"{name}.musicxml", bpm=BPM)
     (media / "catalog.json").write_text(json.dumps(
-        {name: {"notes": int(len(pair(*value)[0])), "ticks": int(sum(pair(*value)[1]))}
+        {name: {"notes": len(pair(*value)),
+                "ticks": sum(int(length) for _, length in pair(*value))}
          for name, value in examples.items()}, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"{len(examples)} audio examples written to {media}")
 

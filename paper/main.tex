@@ -397,7 +397,7 @@ AdamW，学习率 $8\times10^{-4}$，batch 192，warmup-cosine（3\% 预热）�
 EMA $0.999$（带 warmup horizon），dropout $0.1$，梯度裁剪 $1.0$，240 轮。
 $\pm5$ 半音移调增广，实际移调量作为条件 $s$ 传入。
 主模型为 $w256\cdot d6\cdot h8$，\ParamCount 参数，对应 \NTrainGene 个训练窗。
-规模是否匹配由附录~\ref{app:scale} 的三点阶梯回答；本文不把规模当作主线。
+规模是否匹配由附录~\ref{app:scale} 的规模阶梯回答；本文不把规模当作主线。
 
 % ======================================================================
 \section{实验设计}
@@ -412,6 +412,7 @@ $\pm5$ 半音移调增广，实际移调量作为条件 $s$ 传入。
 连音线仅在两端标记配对时合并；超过全音符的时值拆成带连线的段；整体按八度归一到 C3--C6
 （不改变调式，因为八度平移不动音级）。按“同名组”做 80:10:10 切分，保证同一首曲子的不同记谱
 不会横跨训练与测试。最终 \NSongs 首、\NNotes 个音符、\NProvinces 个省。
+跨省的同曲指纹重复仅 1 对（上海卷与江苏卷各收一份），已记录在 \code{data/songs.json}，影响可忽略。
 
 两套窗口语料由同一批曲子派生（表~\ref{tab:corpus}），因此编码之间的差异不可能来自数据。
 
@@ -490,7 +491,7 @@ $\pm5$ 半音移调增广，实际移调量作为条件 $s$ 传入。
 \textbf{刺激}：三类各 8 题，共 24 题。
 T1（重建保真）播放原曲与两条重建（模型 P / 模型 A，顺序随机），问“哪条更像原曲”；
 T2（地域风格）先播一条某省真实旋律作参照，再播两条生成（P 以该省为条件 / A），
-问“哪条更像这个省的民歌”；
+问“哪一条更像同一个省的民歌”（参照即该省旋律，题面不显示省名）；
 T3（自然度）播两条生成（模型 P / 三阶马尔科夫），问“哪条更像人唱出来的”。
 
 \textbf{装置}：单页 HTML，音频由浏览器用 WebAudio 现场合成（与 \code{assets.py} 同一套加法合成与包络），
@@ -499,9 +500,11 @@ T3（自然度）播两条生成（模型 P / 三阶马尔科夫），问“哪�
 每题记录作答、把握程度（1--5）与用时，存本地并在结束时导出 CSV。
 试听顺序由听者代号散列决定，刷新后不变。
 
-\textbf{分析}：偏好比例与 95\% 置信区间（按听者聚类自助），对 50\% 的二项检验，
-配对比较用精确检验，听者间一致性用 Fleiss' $\kappa$~\cite{fleiss1971}，并按“是否受过 $\ge3$ 年音乐训练”分层。
-按 24 题 $\times$ 9 人 $=216$ 个判定，对 60/40 的偏好有约 0.8 的功效。
+\textbf{分析}：偏好比例与 95\% 置信区间（按听者聚类自助）；对 50\% 的检验在\emph{听者级}做符号检验
+——每位听者按其多数偏好计一次，避免把同一人的 24 题当作独立试验；听者间一致性用 Fleiss' $\kappa$~\cite{fleiss1971}；
+并按“是否受过 $\ge3$ 年音乐训练”分层报告，两层差异用 Fisher 精确检验。
+按 24 题 $\times$ 9 人 $=216$ 个判定；由于检验在听者级进行，功效受听者人数而非题目数限制，
+9 人时只能检出较强的偏好，增加听者比增加题目更能提高功效。
 
 \textbf{本文的位置}：装置、刺激、随机化、导出与分析脚本都已就绪并跑通；
 真人听者的数据按要求留白，表~\ref{tab:listening} 给出待填的骨架与每一格的定义。
@@ -927,7 +930,7 @@ out=output/gene_P_s4721
 python prepare.py  --archives archives --out data
 python encode.py   --data data
 python train.py    --kind gene --condition \
-                   --seed 4721 --epochs 240 --out $out
+                   --seed 4721 --epochs 240 --out runs/gene_P_s4721
 python sample.py   --checkpoint $ck --out $out --count 256
 python evaluate.py --checkpoint $ck --out $out \
                    --repeats 4 --ngram
@@ -941,8 +944,12 @@ python paper/make_assets.py --figures
 \subsection{超参数从检查点读出}
 
 上一版的复现命令漏了 \code{--lr 0.0008}，照命令跑复现不出论文的数字。
-本文的每条命令都由检查点里的 \code{config} 反向生成（\code{paper/commands.py}），
-不手写；表~\ref{tab:models} 的参数、训练窗数、选定轮同样直接读自检查点。
+本文每个运行的训练命令都由检查点里的 \code{config} 反向生成（\code{paper/commands.py}，
+表~\ref{tab:commands}），不手写；上面流水线中的训练一步以表内命令为准。
+表~\ref{tab:models} 的参数、训练窗数、选定轮同样直接读自检查点。
+
+\input{tables/tab_models}
+\input{tables/tab_commands}
 
 \subsection{单元检查}
 
@@ -964,11 +971,12 @@ python -m unittest discover -s tests -t .
 一条三阶马尔科夫样本、一条遗传算法样本。合成参数写在 \code{assets.py}：
 22.05 kHz、加法合成（基频加二三四次谐波）、拨弦包络、迟到起振的轻微颤音。
 
-\code{listening/} 是双盲试听装置。用任意静态服务器打开即可：
+\code{listening/} 是双盲试听装置。用任意静态服务器打开\emph{只含页面与刺激的} \code{public/} 子目录：
 \begin{verbatim}
-python -m http.server -d listening 8000
+python -m http.server -d listening/public 8000
 \end{verbatim}
-页面只读 \code{stimuli.json}（音符序列），不读 \code{key.json}（方法标签）。
+页面只读 \code{stimuli.json}（音符序列）；答案键 \code{key.json} 放在被服务目录之外，
+听者即使查看页面源码或直接访问服务器也拿不到方法标签。
 听者结束时导出 CSV，放进 \code{listening/responses/}，再运行
 \code{python listening/analyze.py} 就会把表~\ref{tab:listening} 填满。
 

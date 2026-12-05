@@ -237,7 +237,8 @@ def fig_training(derived: dict, output: Path) -> None:
     histories = {}
     for path in sorted(output.glob("*/history.json")):
         payload = json.loads(path.read_text(encoding="utf-8"))
-        histories[payload["run"]] = payload
+        if payload["run"] in MAIN_RUNS:      # the scale ladder lives in its own appendix table
+            histories[payload["run"]] = payload
     if not histories:
         return
     fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.7), sharey=False)
@@ -561,7 +562,7 @@ def tab_models(derived: dict, output: Path) -> None:
     body = "\n".join(" & ".join(part for part in row) + " \\\\" for row in rows)
     write("tab_models.tex", f"""\\begin{{table}}[htbp]
 \\centering
-\\caption{{八个主模型。P 与 A 只差一张省份嵌入表，其余逐张量相同。上限统一为 240 轮；event·P·种子 4721 因启动较早跑到 283 轮，其检查点同样由验证集选出。验证损失只在同一编码、同一增广设置内可比：带移调增广的模型要额外推断移调量，任务更难。}}
+\\caption{{八个主模型。P 与 A 只差一张省份嵌入表，其余逐张量相同。八次训练的目标轮数都是 240，只有 event·P·种子 4721 沿用了更早的 350 轮设定、实跑到 283 轮\n（表中“选定轮”一列写成 283/350）；它的检查点同样由验证集选出。验证损失只在同一编码、同一增广设置内可比：带移调增广的模型要额外推断移调量，任务更难。}}
 \\label{{tab:models}}
 \\small
 \\begin{{tabular}}{{llcccccc}}
@@ -986,12 +987,10 @@ def numbers(derived: dict, output: Path) -> None:
         pass
 
     parameters = "--"
-    for path in sorted(output.glob("*/history.json")):
-        payload = json.loads(path.read_text(encoding="utf-8"))
-        config = payload["config"]
-        if config["encoding"] == "gene" and config["condition"] and config["seed"] == 4721 \
-                and config.get("augment", 5) != 0:
-            parameters = f"{config['parameters']/1e6:.2f}M"
+    main_history = output / "gene_P_s4721" / "history.json"
+    if main_history.exists():
+        config = json.loads(main_history.read_text(encoding="utf-8"))["config"]
+        parameters = f"{config['parameters']/1e6:.2f}M"
 
     gap = abs(metric("gene", True, "model", 16, "note_exact")
               - metric("event", True, "model", 16, "note_exact")) * 100
