@@ -1,0 +1,20 @@
+\begin{table}[htbp]
+\centering
+\caption{每个运行的训练命令，由检查点内的 config 反向生成（\code{paper/commands.py}），
+不是手写。}
+\label{tab:commands}
+\begin{tabular}{p{0.22\linewidth}p{0.72\linewidth}}
+\toprule
+运行 & 命令 \\
+\midrule
+\texttt{\small event_A_s4721} & \texttt{\scriptsize python train.py --kind event --seed 4721 --epochs 240 --batch-size 192 --lr 0.0008 --weight-decay 0.01 --ema 0.999 --width 256 --depth 6 --heads 8 --dropout 0.1 --augment 5 --out runs/output} \\
+\texttt{\small event_A_s4722} & \texttt{\scriptsize python train.py --kind event --seed 4722 --epochs 240 --batch-size 192 --lr 0.0008 --weight-decay 0.01 --ema 0.999 --width 256 --depth 6 --heads 8 --dropout 0.1 --augment 5 --out runs/output} \\
+\texttt{\small event_P_s4721} & \texttt{\scriptsize python train.py --kind event --condition --seed 4721 --epochs 350 --batch-size 192 --lr 0.0008 --weight-decay 0.01 --ema 0.999 --width 256 --depth 6 --heads 8 --dropout 0.1 --augment 5 --out runs/output} \\
+\texttt{\small event_P_s4722} & \texttt{\scriptsize python train.py --kind event --condition --seed 4722 --epochs 240 --batch-size 192 --lr 0.0008 --weight-decay 0.01 --ema 0.999 --width 256 --depth 6 --heads 8 --dropout 0.1 --augment 5 --out runs/output} \\
+\texttt{\small gene_A_s4721} & \texttt{\scriptsize python train.py --kind gene --seed 4721 --epochs 240 --batch-size 192 --lr 0.0008 --weight-decay 0.01 --ema 0.999 --width 256 --depth 6 --heads 8 --dropout 0.1 --augment 5 --out runs/output} \\
+\texttt{\small gene_A_s4722} & \texttt{\scriptsize python train.py --kind gene --seed 4722 --epochs 240 --batch-size 192 --lr 0.0008 --weight-decay 0.01 --ema 0.999 --width 256 --depth 6 --heads 8 --dropout 0.1 --augment 5 --out runs/output} \\
+\texttt{\small gene_P_s4721} & \texttt{\scriptsize python train.py --kind gene --condition --seed 4721 --epochs 240 --batch-size 192 --lr 0.0008 --weight-decay 0.01 --ema 0.999 --width 256 --depth 6 --heads 8 --dropout 0.1 --augment 5 --out runs/output} \\
+\texttt{\small gene_P_s4722} & \texttt{\scriptsize python train.py --kind gene --condition --seed 4722 --epochs 240 --batch-size 192 --lr 0.0008 --weight-decay 0.01 --ema 0.999 --width 256 --depth 6 --heads 8 --dropout 0.1 --augment 5 --out runs/output} \\
+\bottomrule
+\end{tabular}
+\end{table}

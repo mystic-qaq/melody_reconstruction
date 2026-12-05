@@ -1,0 +1,221 @@
+{
+ "bpm": 126,
+ "items": {
+  "T1-01": {
+   "block": "T1",
+   "methods": [
+    "model_P",
+    "model_A"
+   ],
+   "treatment": "model_P",
+   "province": "北京"
+  },
+  "T1-02": {
+   "block": "T1",
+   "methods": [
+    "model_P",
+    "model_A"
+   ],
+   "treatment": "model_P",
+   "province": "广东"
+  },
+  "T1-03": {
+   "block": "T1",
+   "methods": [
+    "model_P",
+    "model_A"
+   ],
+   "treatment": "model_P",
+   "province": "河北"
+  },
+  "T1-04": {
+   "block": "T1",
+   "methods": [
+    "model_P",
+    "model_A"
+   ],
+   "treatment": "model_P",
+   "province": "河南"
+  },
+  "T1-05": {
+   "block": "T1",
+   "methods": [
+    "model_P",
+    "model_A"
+   ],
+   "treatment": "model_P",
+   "province": "吉林"
+  },
+  "T1-06": {
+   "block": "T1",
+   "methods": [
+    "model_P",
+    "model_A"
+   ],
+   "treatment": "model_P",
+   "province": "陕西"
+  },
+  "T1-07": {
+   "block": "T1",
+   "methods": [
+    "model_P",
+    "model_A"
+   ],
+   "treatment": "model_P",
+   "province": "上海"
+  },
+  "T1-08": {
+   "block": "T1",
+   "methods": [
+    "model_P",
+    "model_A"
+   ],
+   "treatment": "model_P",
+   "province": "天津"
+  },
+  "T2-01": {
+   "block": "T2",
+   "methods": [
+    "model_P",
+    "model_A"
+   ],
+   "treatment": "model_P",
+   "province": "上海"
+  },
+  "T2-02": {
+   "block": "T2",
+   "methods": [
+    "model_P",
+    "model_A"
+   ],
+   "treatment": "model_P",
+   "province": "吉林"
+  },
+  "T2-03": {
+   "block": "T2",
+   "methods": [
+    "model_P",
+    "model_A"
+   ],
+   "treatment": "model_P",
+   "province": "天津"
+  },
+  "T2-04": {
+   "block": "T2",
+   "methods": [
+    "model_P",
+    "model_A"
+   ],
+   "treatment": "model_P",
+   "province": "广东"
+  },
+  "T2-05": {
+   "block": "T2",
+   "methods": [
+    "model_P",
+    "model_A"
+   ],
+   "treatment": "model_P",
+   "province": "江苏"
+  },
+  "T2-06": {
+   "block": "T2",
+   "methods": [
+    "model_P",
+    "model_A"
+   ],
+   "treatment": "model_P",
+   "province": "河北"
+  },
+  "T2-07": {
+   "block": "T2",
+   "methods": [
+    "model_P",
+    "model_A"
+   ],
+   "treatment": "model_P",
+   "province": "海南"
+  },
+  "T2-08": {
+   "block": "T2",
+   "methods": [
+    "model_P",
+    "model_A"
+   ],
+   "treatment": "model_P",
+   "province": "陕西"
+  },
+  "T3-01": {
+   "block": "T3",
+   "methods": [
+    "model_P",
+    "markov3"
+   ],
+   "treatment": "model_P",
+   "province": "上海"
+  },
+  "T3-02": {
+   "block": "T3",
+   "methods": [
+    "model_P",
+    "markov3"
+   ],
+   "treatment": "model_P",
+   "province": "吉林"
+  },
+  "T3-03": {
+   "block": "T3",
+   "methods": [
+    "model_P",
+    "markov3"
+   ],
+   "treatment": "model_P",
+   "province": "天津"
+  },
+  "T3-04": {
+   "block": "T3",
+   "methods": [
+    "model_P",
+    "markov3"
+   ],
+   "treatment": "model_P",
+   "province": "广东"
+  },
+  "T3-05": {
+   "block": "T3",
+   "methods": [
+    "model_P",
+    "markov3"
+   ],
+   "treatment": "model_P",
+   "province": "江苏"
+  },
+  "T3-06": {
+   "block": "T3",
+   "methods": [
+    "model_P",
+    "markov3"
+   ],
+   "treatment": "model_P",
+   "province": "河北"
+  },
+  "T3-07": {
+   "block": "T3",
+   "methods": [
+    "model_P",
+    "markov3"
+   ],
+   "treatment": "model_P",
+   "province": "海南"
+  },
+  "T3-08": {
+   "block": "T3",
+   "methods": [
+    "model_P",
+    "markov3"
+   ],
+   "treatment": "model_P",
+   "province": "陕西"
+  }
+ }
+}

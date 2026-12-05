@@ -1,0 +1,1017 @@
+% !TEX program = xelatex
+\documentclass[11pt,a4paper]{ctexart}
+
+% ---------------------------------------------------------------- 版面
+\usepackage[left=2.5cm,right=2.5cm,top=2.6cm,bottom=2.6cm]{geometry}
+\linespread{1.32}
+\setlength{\parskip}{0.15em}
+
+% ---------------------------------------------------------------- 字体
+\setCJKmainfont{SimSun}[AutoFakeBold=2.4]
+\setCJKsansfont{SimHei}[AutoFakeBold=2.0]
+\setCJKmonofont{FangSong}
+
+% ---------------------------------------------------------------- 数学与图表
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{amsthm}
+\usepackage{mathpazo}
+\usepackage{graphicx}
+\usepackage{booktabs,multirow,threeparttable,array}
+\usepackage{float,placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+
+\hypersetup{
+  pdftitle={旋律的两种整数写法：符号扩散模型中的编码、条件与地域风格},
+  pdfauthor={《音乐与数学》课程研究题 3},
+  pdfkeywords={符号音乐；离散扩散；基因编码；条件生成；地域风格；民歌},
+}
+
+\definecolor{deep}{HTML}{1F4A78}
+\definecolor{mid}{HTML}{3F6FA8}
+\definecolor{pale}{HTML}{DCE4EE}
+\definecolor{ochre}{HTML}{C8863C}
+\definecolor{brick}{HTML}{A85B5B}
+\definecolor{ink}{HTML}{222222}
+\definecolor{sage}{HTML}{5C7A5C}
+
+\theoremstyle{definition}
+\newtheorem{proposition}{命题}[section]
+\newtheorem{definition}[proposition]{定义}
+\renewcommand{\proofname}{证明}
+\renewcommand{\qedsymbol}{$\square$}
+
+\captionsetup{font=small,labelfont=bf,labelsep=quad}
+\captionsetup[table]{skip=4pt}
+\renewcommand{\arraystretch}{1.14}
+\setlength{\abovecaptionskip}{4pt}
+\setlength{\belowcaptionskip}{2pt}
+
+\ctexset{
+  section/format     = \Large\bfseries\sffamily\raggedright,
+  section/beforeskip = 16pt,
+  section/afterskip  = 7pt,
+  subsection/format  = \large\bfseries\sffamily\raggedright,
+  subsection/beforeskip = 11pt,
+  subsection/afterskip  = 5pt,
+  subsubsection/format = \normalsize\bfseries\sffamily\raggedright,
+  subsubsection/beforeskip = 9pt,
+  subsubsection/afterskip  = 4pt,
+}
+
+\newcommand{\paperauthor}{《音乐与数学》课程研究题 3}
+\newcommand{\abar}{\bar\alpha}
+\newcommand{\xt}{x_t}
+\newcommand{\xzero}{x_0}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\nrm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\g}{\mathcal{G}}
+\newcommand{\ev}{\mathcal{E}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\graphicspath{{figures/}}
+\input{numbers}
+
+% ======================================================================
+\pagestyle{plain}
+\begin{document}
+\thispagestyle{empty}
+
+\begin{center}
+{\sffamily\bfseries\fontsize{19}{26}\selectfont 旋律的两种整数写法}\\[5pt]
+{\sffamily\bfseries\fontsize{13.5}{20}\selectfont 符号扩散模型中的编码、条件与地域风格}\\[10pt]
+{\small \paperauthor\ \ ·\ \ 2026 年 12 月}
+\end{center}
+
+\vspace{4pt}
+\noindent\rule{\linewidth}{0.6pt}
+\vspace{6pt}
+
+\noindent{\sffamily\bfseries 摘要}\quad
+{\small
+\input{abstract}
+}
+
+\vspace{4pt}
+\noindent{\small\textbf{关键词：}\ 符号音乐；离散扩散；基因编码；条件生成；地域风格；民歌}
+
+\vspace{2pt}
+\hrule height 0.4pt
+
+% ======================================================================
+\section{引言}
+
+\subsection{一个具体的问题}
+
+把一首民歌写成一行整数，是课堂上讲过的事：音高、休止、延长各占一个整数，一段旋律就变成
+$\g=(g_1,\dots,g_L)$。反过来，给定一串整数，能不能生成一段像民歌的旋律？如果再加一个条件——
+“这条要像陕西的”——模型能不能照办？
+
+后半个问题比前半个难得多，因为它的前提是：\emph{民歌的地域风格在符号层面本来就存在，而且能被辨认}。
+如果十一个省的旋律在音高与节奏的统计上几乎一样，那么任何“条件注入”的成功都只能来自模型记住了
+训练集里的具体曲子，而不是学到了风格。所以本文的第一件事不是训练模型，而是先量出这个前提：
+用一个分类器在真实语料上做十一分类，看它能考多少分。这个分数就是后面一切“条件是否有效”的上限。
+
+\subsection{四个设计选择}
+
+本文的骨架由四个二选一的决定搭成，每一个都对应课堂上的一条线索。
+
+\textbf{编码：网格还是事件。} 课堂的基因编码把时间切成等长的格子，每格一个整数，
+音符的时值靠“延长”符号堆出来~\cite{wang2026lecture}。另一种写法是事件式的：一个整数代表一个音符，
+音高与时值一起编进去，格子不存在。前者是课堂上给出的标准答案，后者是上一版报告用的表示。
+两种写法都能把旋律变成整数序列，但它们花钱的地方不同：网格把 token 花在时间轴上，
+事件把 token 花在音符轴上。本文把两种写法都实现出来，用同一套模型、同一份语料、同一组指标比较，
+而不是先验地挑一个。
+
+\textbf{条件：省份还是大杂烩。} 同一个模型类，只用一个开关控制省份嵌入是否注入，
+其余（架构、参数量、初始化、数据顺序、加噪路径、训练轮数）完全相同。这样两条曲线之间的差
+只能归因于条件本身。
+
+\textbf{任务：生成还是重建。} 生成是“从纯噪声出发去噪”，重建是“给一段被扰动过的旋律去噪”。
+两者共用同一个反向过程，区别只在起点。本文\textbf{不使用}“已知哪些位置被改动”的修复设定：
+那不是作业要求的重建，也不是整理者面对的真实情形。
+
+\textbf{证据：数字还是耳朵。} 符号指标能说“音高对了多少”，说不了“像不像民歌”。
+本文交付一套双盲试听装置与预注册的分析方案，把听感证据与数值证据并列，而不是用数值代替听感。
+
+\subsection{本文的结论}
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=2pt]
+\item \textbf{地域风格在符号层面确实存在，而且主要在音程里。} 在只看记谱、不看歌词与标题的前提下，
+一个线性分类器在留出集上以 \CeilWindow 的准确率判出十一省（随机水平 \Chance），
+换成梯度提升树可以到 \CeilGB。特征消融指向音程，形态与节奏次之，音级分布最弱。
+这是本文最有把握的部分，因为它不依赖任何生成模型。
+\item \textbf{条件注入是可测的，而且只恢复了一部分。} 以固定尺子度量，
+省份条件模型生成的样本有 \StyleP 被判为所请求的省份，大杂烩模型为 \StyleA，
+即前者恢复了可辨识风格中的 \RecoveredP。剩下的部分没有恢复——这是一个有上限的正结果，
+不是一个“学会了风格”的断言。
+\item \textbf{两种编码的差别首先是通道的差别，其次是预算的差别。} 同一个名义扰动率下，
+事件编码破坏的音乐信息远多于网格编码，因此绝对准确率不可比；可比的是相对基线的增量、
+token 预算（网格约 \TokenRatio 倍）与时间轴的稳定性。网格还多一样好处：
+词表只有 39 个符号，精确的 $n$-gram 后验对照因此可行。
+\item \textbf{重建与生成对条件的要求不同。} 省份条件在生成上明显有用，在重建上几乎无用：
+被扰动的输入本身已经把地域信息带进来了，条件成了冗余。
+\item \textbf{共同的天花板在调式。} 两套模型的音程分布与语料的距离只有 \DistIntervalP，
+音级分布的距离却是 \DistPitchClass。即使把“实际移调量”作为条件注入，
+“把整条旋律放在同一个调上”这件事仍然没学会。
+\end{enumerate}
+
+% ======================================================================
+\section{课堂里的四条线索}
+
+本课程的四章——随机作曲、马尔科夫链、遗传算法、扩散模型——在本文里不是四个名词，
+而是四个可以放在同一张表里比较的生成器。这一节说明它们各自给出什么，以及本文为什么落在第四个上。
+
+\subsection{随机作曲与马尔科夫链：把“像”写成一个概率}
+\label{sec:ngram}
+
+第一章的做法是独立地抽每个符号。它给出一个下界：旋律的每一个位置都服从语料的边缘分布，
+位置之间没有关系。第二章把独立性换成一阶或高阶依赖，于是“旋律”变成一条链。
+两章合起来给出一条清晰的阶梯：一元、二元、三元。它们的好处是\emph{可计算}——
+给定观测，后验有闭式解（本文第~\ref{sec:ngram} 节用到这一点），因此它们不只是生成基线，
+还是同一推断协议下的重建基线。
+
+\subsection{遗传算法：把“像”写成一个可优化的函数}
+
+第三章换了方向：不再建模分布，而是定义一个适应度，然后搜索。它的哲学含义值得单独指出——
+只要你能把“像不像”写成一个函数，你就能\emph{直接优化}它，而不需要学会整个分布。
+本文因此把遗传算法放在一个特殊的位置上：用第~\ref{sec:probe} 节的省份分类器当适应度，
+它优化的是\emph{尺子本身}。它的得分因此是“骗过这把尺子”的上界，而不是“成为这个省”的证据。
+这个区别在讨论节（\S\ref{sec:discuss}）里会用上。
+
+\subsection{基因编码：把旋律写成一串整数}
+
+课堂给出的编码是：乐音体系取 $S=\{\mathrm{C}_4,\#\mathrm{C}_4,\dots,\mathrm{B}_4,\mathrm{C}_5\}$ 共 13 个音级，
+最短时值为八分音符；$x\in\{1,\dots,13\}$ 表示一个八分音符的音级，$0$ 表示八分休止，
+$14$ 表示延长一个八分音符。一段 4/4 的小节于是写成 8 个整数。
+作业要求“将音高、休止、音符延长等信息表示为整数序列”，指的就是这种写法。
+
+它有两点值得强调。第一，它是\emph{联合}编码：音高与时间在同一个符号里，不存在“先定音高再定时值”
+的两步分解，也就不存在因子化带来的结构性上限。第二，它的词表极小（14 个符号），
+小到足以让精确的贝叶斯推断可行——这一点在第~\ref{sec:ngram} 节变成了一个真实的优势。
+
+代价也很直接：绝大多数格子是“延长”，信息密度低。本文第~\ref{sec:budget} 节把这笔账算清楚。
+
+\subsection{扩散模型：从噪声回到谱面}
+
+第四章的扩散模型给出另一条路：学习一个去噪器，然后从噪声出发一步步走回去。
+课堂讲的是连续空间里的高斯扩散（25$\times$128 的钢琴卷帘展成 3200 维向量，加高斯噪声，
+训练一个噪声预测器）。本文不用高斯核，理由有三条，都是技术性的：
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt]
+\item 我们的数据本来就是整数。把整数当连续量加高斯噪声，需要额外的舍入与阈值，
+      而舍入会悄悄改变“扰动率”这个自变量——本文最重要的横轴就不再可控。
+\item 词表小（39 或 608 类）。在离散空间里，替换核的复合、边缘与后验都有闭式解
+      （命题~\ref{prop:compose}--\ref{prop:posterior}），采样可以做到精确，
+      不必依赖数百步的近似。
+\item 作业要求“观察不同噪声程度下旋律的变化”。离散核的扰动率是一个可以直接读出的数
+      （$1-\abar_t$），比高斯噪声的方差更贴近“有多少音被改掉了”这个音乐上的说法。
+\end{enumerate}
+
+本文因此采用 D3PM 式的均匀替换核~\cite{austin2021d3pm}，并用闭式反向步采样。
+它与课堂的高斯扩散共享同一个骨架（前向加噪、学习去噪、反向生成），
+差别只在状态空间是离散的、因而可以算得更准。
+
+% ======================================================================
+\section{两种整数写法}
+\label{sec:encoding}
+
+\subsection{网格编码 $\g$：课堂基因编码的十六分扩展}
+
+课堂的编码以八分音符为最小单位，音域一个八度。民歌的实际音域与节奏都超出这个范围：
+语料里 \SixteenthShare 的音符是十六分音符，只用一个八度也装不下大多数旋律。
+本文做两处扩展，符号设计不变：
+
+\begin{itemize}[leftmargin=1.6em,itemsep=1pt]
+\item \textbf{网格}从八分改为十六分。语料清洗时已保证所有时值落在十六分网格上（\S\ref{sec:corpus}），
+      所以这一步不损失任何信息；反之，若用八分网格，\SixteenthShare 的音符会被量化掉。
+\item \textbf{音域}从 13 个音级扩到 C3--C6 共 37 个。语料按八度归一化后全部落在这个范围内。
+\end{itemize}
+
+于是词表为
+\begin{equation}
+V_\g=\{0\}\cup\{1,\dots,37\}\cup\{38\},\qquad |V_\g|=39,
+\end{equation}
+其中 $0$ 是一个十六分休止，$1,\dots,37$ 是一个十六分音符的音级（$p$ 对应 MIDI $47+p$），
+$38$ 表示把前一个符号再延长一个十六分。一个 128 格的窗口正好覆盖 32 个四分音符，即 8 个 4/4 小节。
+休止符同样可以被延长（$0,38$ 表示一个八分休止），这样总时长严格守恒。
+
+\subsection{事件编码 $\ev$：把时值编进音符里}
+
+事件编码不为时间留格子，一个整数就是一个音符：
+\begin{equation}
+e = 16\cdot(\text{音高序号}) + (\text{时值}-1),\qquad \text{音高序号}\in\{0,\dots,37\},\ \text{时值}\in\{1,\dots,16\},
+\end{equation}
+$|V_\ev|=38\times16=608$。它没有“延长”符号，也没有休止格：休止是音高序号 $0$ 的事件。
+
+上一版报告用的是双通道写法——音高与时值各一个 softmax，两路独立采样。
+它在工程上更省（两个 37/16 类的小头比一个 608 类的大头便宜），但有一个结构性后果：
+整音符准确率恒等于两路准确率之积，即 $\le\min(a_{\text{音高}},a_{\text{时值}})$。
+上一版论文自己报告了这个上限（66.3\%）并把它归因于解码。本文把两路并成一路联合词表，
+在保持“事件式”紧凑性的同时把这个上限去掉。这是“我们的编码”相对上一版的唯一实质修改。
+
+\subsection{两种写法的预算账}
+\label{sec:budget}
+
+同一段音乐，两种写法要用多少个整数？由语料实测：平均每个音符 \MeanTicks 个十六分。
+于是携带 $N$ 个音符，网格需要约 $\MeanTicks N$ 个格，事件只需要 $N$ 个。
+网格中约 \SustainShare 的符号是“延长”。这个比例不是缺陷，而是这种表示的定义性特征：
+它把“这个音有多长”摊成了若干个相同的符号，模型必须学会数格子。
+
+两种写法的窗口因此不是同一件事。本文取
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+ & 一个窗口的 token 数 & 平均覆盖 & 语料窗口数 \\
+\midrule
+网格 $\g$ & 128 & 32 个四分音符 & \NGenewin \\
+事件 $\ev$ & 48 & 约 30 个四分音符 & \NEventwin \\
+\bottomrule
+\end{tabular}
+\end{center}
+即：两者的\emph{时间跨度}接近（32 对 30 个四分音符），但网格要多花一倍多的 token。
+为了让重建指标可比，评分时两种窗口都只算到第 48 个音符（\S\ref{sec:metrics}），
+于是每个方法都在同样多的音符上被评判，差别只剩“用了多少 token 换这些音符”。
+
+\subsection{两种写法都不丢东西}
+
+\begin{proposition}[往返恒等]
+\label{prop:roundtrip}
+对任意单声部音符序列 $(p_1,d_1),\dots,(p_n,d_n)$（$p_i$ 为 MIDI 或休止，$1\le d_i\le16$），
+$\g$ 与 $\ev$ 的编码--解码都是恒等映射。
+\end{proposition}
+\begin{proof}
+$\ev$ 是双射：$e\mapsto(\lfloor e/16\rfloor,\,e\bmod 16+1)$ 显然还原。$\g$ 的编码把
+$(p,d)$ 写成 $p$ 后接 $d-1$ 个 $38$；解码按 $38$ 归并相邻同类符号，故还原。
+唯一需要约定的是序列以 $38$ 开头的情形，本文把它读成一个十六分休止（\code{melody.gene\_decode}），
+因此解码对任意整数序列都有定义。
+\end{proof}
+
+命题~\ref{prop:roundtrip} 保证了两套语料装的是同一批音乐：差异只来自表示，不来自数据。
+这一点由 \code{tests/} 里的往返测试守着。
+
+% ======================================================================
+\section{方法}
+\label{sec:methods}
+
+\subsection{前向过程：均匀替换}
+
+设干净序列 $\xzero\in V^L$。前向过程每一格独立地以概率 $\alpha_t$ 保留原符号，
+否则在 $V$ 上均匀重抽：
+\begin{equation}
+q(\xt=j\mid x_{t-1}=i)=\alpha_t\delta_{ij}+(1-\alpha_t)/K,\qquad K=|V|.
+\label{eq:kernel}
+\end{equation}
+取 $\abar_t=\prod_{s\le t}\alpha_s=\cos^2(\pi t/2T)$，$T=32$，于是 $\abar_0=1,\abar_T=0$：
+第 32 步的分布与 $\xzero$ 无关，正好是均匀分布。四个观测档位
+$t=8,16,24,32$ 对应累计扰动率 $1-\abar_t=14.6\%,50.0\%,85.4\%,100\%$。
+
+\begin{proposition}[复合封闭]
+\label{prop:compose}
+式~\eqref{eq:kernel} 的核在复合下封闭：$q(x_t\mid x_s)$ 仍是同形式的替换核，
+参数为 $\abar_t/\abar_s$。
+\end{proposition}
+\begin{proof}
+逐格独立，只需证单格。设 $q_t(j\mid i)=\alpha\delta_{ij}+(1-\alpha)/K$，即“以 $\alpha$ 保留”。
+两步复合：保留当且仅当两步都保留，概率 $\alpha_1\alpha_2$；被重抽时结果均匀。
+故复合核为 $\alpha_1\alpha_2\delta_{ij}+(1-\alpha_1\alpha_2)/K$。归纳即得。
+\end{proof}
+
+命题~\ref{prop:compose} 有两个用处。其一，$\abar_t$ 就是“某格从 $0$ 到 $t$ 从未被改过”的概率，
+因此“已知位置的准确率”可以写成 $\abar_t$ 的闭式，不必实测。
+其二，它允许反向采样\textbf{跳步}：从 $t$ 直接到 $t-k$ 的桥仍然是精确的，
+参数换成 $\abar_{t-k}/\abar_t$。本文第~\ref{sec:steps} 节的去噪步数扫描就建立在这上面。
+
+\begin{proposition}[后验是两点混合]
+\label{prop:posterior}
+给定观测 $\xt$ 与模型对干净符号的预测 $p_\theta(\xzero)$，桥后验
+$p(\xzero\mid\xt)$ 在每一格上是“观测值”与“模型先验”的两点混合，权重
+\begin{equation}
+w=\frac{\abar_t p_\theta(\xt)}{(1-\abar_t)/K+\abar_t p_\theta(\xt)}.
+\end{equation}
+\end{proposition}
+\begin{proof}
+贝叶斯公式：$p(\xzero\mid\xt)\propto q(\xt\mid\xzero)p_\theta(\xzero)$，
+而 $q(\xt\mid\xzero)=\abar_t\delta_{\xzero\xt}+(1-\abar_t)/K$ 只有两项非零。
+\end{proof}
+
+$t=16$ 时若 $p_\theta(\xt)\approx0.25$，则 $w\approx0.92$：后验把九成权重压在观测值上。
+这解释了为什么“把受扰输入原样输出”是一个不弱的基线（\S\ref{sec:recon}），
+也解释了为什么重建的头条指标必须扣掉“白送”的部分。
+
+\subsection{条件注入}
+
+条件向量取四部分之和：
+\begin{equation}
+c=(t,\ s,\ \text{province},\ \text{position}),
+\end{equation}
+$t$ 是扩散步（两模型都有），$s\in\{-5,\dots,+5\}$ 是\textbf{实际施加的移调量}（两模型都有），
+province 是省份（仅模型 P），position 是格内位置。
+
+$s$ 这一项是对上一版一个缺陷的直接修复。上一版在训练时做 $\pm5$ 半音移调增广，却不告诉模型移了多少，
+结果生成的主音分布被打平（12 个调各占 6--11\%，而语料 87.7\% 是 C）；
+论文只能把它写成“增广的副作用”。把 $s$ 作为条件注入之后，模型可以学“给定移调量下的绝对音高”，
+推理时 $s$ 变成一个旋钮（\S\ref{sec:control}）。
+
+条件不做简单相加，而用 DiT 式的 adaLN-zero~\cite{peebles2023dit}：每个 Transformer 块把 $c$
+投到 $6\times$ 宽度，产生两组缩放、平移与门控，零初始化。这样网络一开始就是无条件去噪器，
+必须\textbf{学会}使用条件。如果省份条件无效，那是数据或任务的问题，不是接线的问题。
+模块结构见 \code{diffusion.py} 的 \code{Block} 与 \code{Denoiser} 两个类。
+
+\subsection{两个模型，一个开关}
+
+模型 P 与模型 A 是同一个类，构造时用一个布尔量控制省份嵌入是否存在。
+省份嵌入在 \code{\_\_init\_\_} 的最后才创建，因此在同一随机种子下，
+两个模型除这一张 $12\times d$ 的表之外\textbf{逐张量相同}（由 \code{tests/test\_model.py} 守着）。
+训练时两者看到同一批窗口、同一顺序、同一加噪路径、同一移调量；验证集也是同一批抽样。
+于是两条曲线的差只能来自条件。
+
+\subsection{反向步}
+
+由命题~\ref{prop:posterior}，从 $t$ 跳到 $t-k$ 的采样分布为
+\begin{equation}
+p(x_{t-k}=j)\ \propto\ \Big[\tfrac{1-\gamma}{K}+\gamma\,\delta_{j,\xt}\Big]\cdot
+\Big[\abar_{t-k}\,\tilde p(j)+\tfrac{1-\abar_{t-k}}{K}\textstyle\sum_{j'}\tilde p(j')\Big],
+\quad
+\tilde p(j)=\frac{p_\theta(j)}{\tfrac{1-\abar_t}{K}+\abar_t\delta_{j,\xt}},
+\label{eq:reverse}
+\end{equation}
+其中 $\gamma=\abar_{t-k}/\abar_t$，$\tilde p$ 先整体归一化。$\gamma=0$ 时（$t=T$）第一项退化为均匀，
+第二项把模型先验按 $\abar_{t-k}$ 混入——正是从纯噪声起步的正确做法。
+\code{tests/test\_model.py} 用一个“完全正确的去噪器”（预测为干净序列的 one-hot）检验这条式子：
+从 $x_{32}\sim U$ 走完全程，还原率必须为 $100\%$。实测在 $32/16/4$ 步下均为 $100\%$，
+只有 $1$ 步（一次跳跃）失败——这正是跳步应有的行为。
+
+\subsection{训练}
+
+AdamW，学习率 $8\times10^{-4}$，batch 192，warmup-cosine（3\% 预热），
+EMA $0.999$（带 warmup horizon），dropout $0.1$，梯度裁剪 $1.0$，240 轮。
+$\pm5$ 半音移调增广，实际移调量作为条件 $s$ 传入。
+主模型为 $w256\cdot d6\cdot h8$，\ParamCount 参数，对应 \NTrainGene 个训练窗。
+规模是否匹配由附录~\ref{app:scale} 的三点阶梯回答；本文不把规模当作主线。
+
+% ======================================================================
+\section{实验设计}
+\label{sec:design}
+
+\subsection{语料与切分}
+\label{sec:corpus}
+
+语料为《中国民歌集成》数字化发行包的十一个省级卷~\cite{acfs}，共 \SourceScores 份 MusicXML。
+清洗规则与上一版一致：只保留单声部、无和弦、无装饰音、时值落在十六分网格上的旋律；
+连音线仅在两端标记配对时合并；超过全音符的时值拆成带连线的段；整体按八度归一到 C3--C6
+（不改变调式，因为八度平移不动音级）。按“同名组”做 80:10:10 切分，保证同一首曲子的不同记谱
+不会横跨训练与测试。最终 \NSongs 首、\NNotes 个音符、\NProvinces 个省。
+
+两套窗口语料由同一批曲子派生（表~\ref{tab:corpus}），因此编码之间的差异不可能来自数据。
+
+\input{tables/tab_corpus}
+
+\subsection{生成与重建}
+
+\textbf{生成}：$x_T\sim U(V)^L$，反向去噪 32 步得到 $\hat x_0$。条件为省份 $p$（模型 P）或无（模型 A）。
+每省 256 条，共 2816 条。去噪步数另做 $32/16/8/4$ 的扫描（\S\ref{sec:steps}）。
+
+\textbf{重建}：取测试集干净窗口 $\xzero$，按式~\eqref{eq:kernel} 的边缘在档位 $t$ 加噪得到 $\xt$，
+再从 $\xt$ 反向去噪 $t$ 步。\textbf{不告诉模型哪些格被改过}，也不把已知位置写回。
+每个档位重抽 4 次噪声路径。条件用该曲真实省份（模型 P）。
+
+对每个档位与每次重复，同一个 $\xt$ 交给所有方法（恒等、模型、$n$-gram），
+因此方法之间是配对的。
+
+\subsection{四层指标}
+\label{sec:metrics}
+
+两种编码写出来的东西不同，所以比较一律在\emph{音符层}做：把参考与假设都渲染成十六分网格上的
+钢琴卷帘（每格有没有发声、发什么音、音符多长），再逐层打分。
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt]
+\item \textbf{格级}：逐格音高一致率；以及只统计\emph{被改动过的格}的一致率。
+      后者才是模型真正推断出来的部分，前者含大量“白送”。
+\item \textbf{音符级}：起音精确率/召回率/F1、起音处音高一致率、时值一致率、整音符准确率、
+      轮廓方向一致率、大跳率、同音率。
+\item \textbf{节奏}：音符数比、总时值比、时值分布的总变差距离、强拍起音比例差。
+\item \textbf{调式}：五声契合度（最匹配的大调五声音阶所覆盖的时长比例）、主音是否一致、
+      音级分布的总变差距离。
+\end{enumerate}
+
+为了跨编码可比，评分只算到第 48 个参考音符（\S\ref{sec:budget}）。
+所有指标逐窗计算，先在每首曲子内平均，再对曲子等权平均；置信区间按曲重抽 2000 次。
+（切分本身是按同名组做的，所以重抽曲目不会引入跨组的泄漏。）
+
+\subsection{地域风格：一把固定的尺子}
+\label{sec:probe}
+
+要问“生成的样本像不像陕西”，先要有一把尺子，而尺子本身必须先被校准。做法是：
+从音符序列提特征，训一个十一分类器，在留出集上测准确率。
+
+特征分六族：（1）音程一元直方图（$\pm12$ 半音，25 维）；（2）音程二元哈希（256 维）；
+（3）时值一元直方图（16 维）；（4）时值二元哈希（256 维）；（5）音级分布（12 维，按时值加权）；
+（6）形态统计（大跳率、级进率、同音率、上行比例、平均音程、音级数、音符密度、休止比例）。
+前四族移调不变，第五族不移调不变——它描述调式与调高，是“这个省唱得高”与“这个省唱另一个调式”
+的分界。
+
+分类器用岭回归到 one-hot 标签的闭式解（\code{style.LinearProbe}），不用梯度下降：
+好处是确定、秒级、无需第三方库，而且它作为\emph{尺子}必须对真实样本与生成样本一视同仁。
+更强学习器（逻辑回归、梯度提升）的结果作为“数据本身有多少可辨识度”的旁证一并报告。
+
+尺子的读数有三个：真实留出集上的准确率（天花板）、模型 P 生成样本被判为所请求省份的比例
+（条件一致性）、以及两者的归一化比值
+\begin{equation}
+\text{恢复率}=\frac{\text{模型}_\text{top1}-1/11}{\text{天花板}_\text{top1}-1/11},
+\end{equation}
+它回答“可辨识的那部分风格，恢复了多少”。模型 A 提供同分布的控制：它没有条件，
+其 top1 应当落在 $1/11$ 附近。
+
+\subsection{可控性}
+\label{sec:control}
+
+三件事，都不依赖尺子是否正确：
+（1）\emph{同噪声换条件}——固定 $x_T$，对十一个省份各采样一次，比较这十一条彼此的距离与
+“同条件两次采样”的距离，比值接近 1 说明条件没起作用；
+（2）\emph{风格迁移}——把 A 省的真实旋律加噪到 $t=16$，用 B 省条件去噪，看输出被判为 A 还是 B；
+（3）\emph{移调旋钮}——固定噪声与省份，令 $s$ 从 $-3$ 到 $+3$，看输出的音区是否随 $s$ 平移。
+
+\subsection{听感实验：协议与装置}
+
+符号指标回答不了“像不像民歌”。本文因此交付一套完整的双盲试听装置（\code{listening/}），
+并按预注册的方式先写清分析方案，再收数据。
+
+\textbf{刺激}：三类各 8 题，共 24 题。
+T1（重建保真）播放原曲与两条重建（模型 P / 模型 A，顺序随机），问“哪条更像原曲”；
+T2（地域风格）先播一条某省真实旋律作参照，再播两条生成（P 以该省为条件 / A），
+问“哪条更像这个省的民歌”；
+T3（自然度）播两条生成（模型 P / 三阶马尔科夫），问“哪条更像人唱出来的”。
+
+\textbf{装置}：单页 HTML，音频由浏览器用 WebAudio 现场合成（与 \code{assets.py} 同一套加法合成与包络），
+因此仓库里不需要存几十兆音频。双盲体现在两处：页面只显示“第一条/第二条”，
+方法与选项的对应关系存在另一个文件里，页面不加载它；每题必须把每条完整播完才出现选择按钮；
+每题记录作答、把握程度（1--5）与用时，存本地并在结束时导出 CSV。
+试听顺序由听者代号散列决定，刷新后不变。
+
+\textbf{分析}：偏好比例与 95\% 置信区间（按听者聚类自助），对 50\% 的二项检验，
+配对比较用精确检验，听者间一致性用 Fleiss' $\kappa$，并按“是否受过 $\ge3$ 年音乐训练”分层。
+按 24 题 $\times$ 9 人 $=216$ 个判定，对 60/40 的偏好有约 0.8 的功效。
+
+\textbf{本文的位置}：装置、刺激、随机化、导出与分析脚本都已就绪并跑通；
+真人听者的数据按要求留白，表~\ref{tab:listening} 给出待填的骨架与每一格的定义。
+这不是遗漏，而是把“人来做的那部分”明确交出去。
+
+\subsection{统计推断}
+
+逐曲等权；按曲重抽 2000 次的配对自助区间（区间覆盖测试集抽样，不覆盖语料抽样本身）；所有方法比较都在同一批 $\xt$ 上配对；
+每个配置两个训练种子（4721/4722），报告种子间差异。
+上一版只用单种子，导致“规模只值 7.2 个百分点”这样的对比没有区间——这一点本文不再重犯。
+
+% ======================================================================
+\section{结果}
+
+\subsection{预检：地域风格的可辨识度}
+
+在训练任何生成模型之前，先回答一个问题：十一个省的民歌，在不看歌词、不看标题、
+只看音符的前提下，能不能被分开？表~\ref{tab:probe} 给出答案。
+
+\input{tables/tab_probe}
+
+线性尺子（岭回归到 one-hot，闭式解）在留出集上做到 \CeilWindow，整曲级 \CeilSong；
+随机水平 \Chance，多数类基线 \Majority。换成梯度提升树，同一批特征可以做到 \CeilGB。
+也就是说：风格不是我们想象出来的，它就在音符里，而且相当强。
+
+特征族的消融更有意思（图~\ref{fig:mechanism}）。音程二元单独就有 \ProbeIntervalBigram，
+音程一元 \ProbeInter，形态统计 \ProbeShape，时值二元 \ProbeDur，音级分布 \ProbeMode；
+“音程 + 音级”合起来 \ProbeCombined，仍低于全特征。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\linewidth]{mechanism.pdf}
+\caption{特征族消融。同一把线性尺子，只换输入特征。虚线是随机水平。}
+\label{fig:mechanism}
+\end{figure}
+
+三个读数值得展开。第一，\emph{音程}是地域身份的主要载体：二元音程（\ProbeIntervalBigram）几乎是音级分布
+（\ProbeMode）的两倍。这与“民歌的省份差异体现在旋律走向”这一音乐学的常识一致~\cite{jiang1982}。
+第二，\emph{节奏}单独看弱，但提供了音程之外的增量——把时值特征全部去掉，全特征模型从 \CeilWindow 掉到 \ProbeCombined。第三，\emph{音级分布}是一个不移调不变的量（它同时编码调式与调高），单独只有 \ProbeMode：
+省与省的区别更多在“怎么走”，而不只是“在哪个调上唱”~\cite{li1959}。
+
+需要强调的是：\CeilWindow 是\emph{一把特定的尺子}的准确率，不是“风格可辨识度”的绝对上限。
+更强的学习器能到 \CeilGB，人类听者可能更高或更低（听感实验正是为了这个问题）。
+本文之后所有“条件一致性”都以同一把线性尺子为分母，因为只有同一把尺子才能同时量真实与生成。
+
+\subsection{重建：加噪再去噪}
+\label{sec:recon}
+
+表~\ref{tab:recon} 是主表（$t=16$，50\% 扰动），图~\ref{fig:reconstruction} 是四个档位的曲线。
+
+\input{tables/tab_recon}
+\input{tables/tab_province}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{reconstruction.pdf}
+\caption{重建随扰动档位的变化。左：整音符准确率；右：只统计被改动位置（格级）的音高准确率。
+虚线是“不动”基线在同一档位的水平。}
+\label{fig:reconstruction}
+\end{figure}
+
+\textbf{主指标应当看“被改动的格子”，而不是整音符。} 50\% 扰动下，“不动”的整音符准确率是
+\ReconIdent——这个数字几乎全部来自没被改动的那一半。只看被改动的格子，“不动”是 \ReconUnknownIdent——按定义它一格也恢复不了——
+而模型有 \ReconUnknownP；$t=8$ 时是 \UnknownAtEight，$t=24$ 时仍有 \UnknownAtTwentyFour。
+这是本文关于重建的主要结论：\emph{模型确实在推断，而不是在抄}。
+
+整音符准确率（\ReconP）之所以只比“不动”高 2 个百分点，是这种编码的一个结构性后果：
+网格编码把时间轴摊成了格子，一处“延长”判错，后面所有音符的起点都会平移，
+于是“整音符精确匹配”这个指标对小的时值错误极其敏感。同一张表里的逐格音高
+（\FrameIdent $\to$ \FrameP）与起音处音高（\OnsetIdent $\to$ \OnsetP）都没有这么极端。
+这不是要挑一个好看的指标，而是要说明：\emph{在网格编码上，“整音符准确率”混入了时间对齐这一项，
+它度量的是“还原得整齐不整齐”，而不是“还原得对不对”}。
+
+\textbf{一个负结果。} $t=24$（85.4\% 扰动）时，模型的整音符准确率 \NoteExactAtTwentyFour 低于“不动”的
+\NoteExactIdentAtTwentyFour。这与上一版在 $t=24$ 观察到的现象同向（当时是逐步采样的音高准确率显著低于不动），
+原因也一样：扰动率很高时，模型开始用先验“补”，而先验补出来的东西与具体这一首曲子无关；
+“不动”虽然错，但错在原来的位置上。本文把它列进表~\ref{tab:matrix} 而不是藏起来，
+因为它是“先验何时帮倒忙”的直接证据。
+
+\textbf{与 $n$-gram 的对照。} 三阶 $n$-gram 用同一个观测模型、同一套推断协议：
+$t=8$ 时 \UnknownNgramAtEight，$t=16$ 时 \UnknownNgramAtSixteen，均低于神经模型；但在 $t=32$（输入完全无信息）时，
+$n$-gram 反超（\UnknownNgramAtFull 对 \UnknownAtFull）。解释见 \S\ref{sec:mechanismresult}：无信息时，
+比的是“谁的先验更接近语料的实际分布”，而计数先验在调高分布上比神经先验更准。
+
+\textbf{省份条件对重建没有影响。} 模型 P 与模型 A 的整音符准确率是 \ReconP 对 \ReconA，
+逐格音高 \FrameP 对 \FrameA，都在种子间差异之内。这个负结果值得单独说：不是“条件没用”，
+而是“重建这个任务不需要它”——被扰动的输入本身就带着这段旋律的地域信息，
+模型可以从输入里读出来，不必从条件里取。条件在生成上的作用见下一节。
+
+$t=32$ 时扰动率 100\%，输入与干净序列独立，重建退化为生成；此时整音符准确率跌到
+\ReconFullNoise，与生成模型的水平一致，这是对实现的一个自洽性检查。
+
+\subsection{生成：从纯噪声出发}
+
+表~\ref{tab:gen} 与图~\ref{fig:style}。
+
+\input{tables/tab_gen}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{style.pdf}
+\caption{生成样本被判为“所请求的省份”的比例。红色虚线是真实语料的天花板，
+灰色点线是随机水平。绿色是课堂第 1--3 章的生成器，它们没有条件可用。}
+\label{fig:style}
+\end{figure}
+
+网格编码下，省份条件模型的条件一致性是 \StyleP（top-3 为 \TopThreeP），大杂烩模型 \StyleA
+（top-3 为 \TopThreeA）。以真实语料的天花板（\CeilWindow）为分母归一化，
+前者恢复了可辨识风格中的 \RecoveredP，后者的恢复率是负数——即落在随机水平之下，
+这正是它应该待的位置：它没有收到省份，也没有理由偏向任何一个省。
+事件编码给出同一幅图景：\StylePe 对 \StyleAe。
+
+这个结果应当被读作\textbf{“条件注入恢复了可辨识风格的一部分”，而不是“模型学会了民歌”}。
+理由有三。其一，天花板只有 \CeilWindow，说明即使在真实数据上，三分之二的地域信息是这把尺子读不出来的，
+因此 \StyleP 不能与 100\% 相比，只能与 \CeilWindow 相比。其二，尺子本身可以被优化（\S\ref{sec:chapters}），
+所以“骗过尺子”与“成为那个省”是两件事。其三，恢复率取决于分母：若改用更强的梯度提升树作分母，
+同一个 \StyleP 会被算成更低的恢复率（\S\ref{sec:discuss}）。
+
+从分布看（表~\ref{tab:gen} 后四列），条件模型的音程分布与真实语料的距离是 \DistIntervalP，
+时值分布距离 \DistDurationP，五声契合度 \PentP（语料 \PentRef），音符密度 \DensityP
+（语料 \DensityRef），大跳率 \LeapP（语料 \LeapRef）。样本落在“民歌该在的地方”，
+而不只是“被判成了某个省”。
+
+但有一项明显不对：\textbf{音级分布}。生成样本与语料的音级分布距离是 \DistPitchClass，
+这个数在所有模型上几乎相同（条件与大杂烩、两种编码都一样），且远大于音程与时值的距离。
+换句话说，模型学会了“怎么走”，没有学会“在哪个调上唱”。这个问题在
+\S\ref{sec:mechanismresult} 与 \S\ref{sec:discuss} 展开。
+
+\subsection{条件一致性与可控性}
+\label{sec:controlresult}
+
+表~\ref{tab:control} 三个检验回答“条件是不是真的在起作用”。
+
+\input{tables/tab_control}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{control.pdf}
+\caption{（a）固定噪声、换十一个省份，输出之间的平均距离与“同条件两次采样”的平均距离之比。
+虚线是 1：条件完全无效时应当落在那里。（b）移调旋钮：横轴是条件 $s$，纵轴是输出音区的实际位移。}
+\label{fig:control}
+\end{figure}
+
+同噪声换条件时，模型 P 的跨条件距离是同条件距离的 \CrossRatioP 倍；模型 A 是 \CrossRatioA 倍，
+几乎正好等于 1——它对条件无反应，这既是预期，也是对“两个模型只差一张表”的验证。
+风格迁移里，把 A 省的真实旋律加噪到 $t=16$ 再用 B 省条件去噪，输出被判为目标省的比例是
+\TransferTarget，被判为源省的是 \TransferSource：条件把输出从源省拉走了，而且拉到目标省的那一侧
+比留在源省的那一侧多出四倍。移调旋钮的斜率是 \ShiftSlope（理想值 1.0）：
+条件 $s$ 几乎是按比例的音区控制，这正是上一版做不到的事——
+上一版在训练时移调却不告诉模型，结果生成的调高分布被打平。
+
+\subsection{机制：是音程、节奏，还是调式}
+\label{sec:mechanismresult}
+
+把三个层面的距离并列，答案很清楚：
+
+\begin{center}
+\small
+\begin{tabular}{lccc}
+\toprule
+ & 音程分布 & 时值分布 & 音级分布 \\
+\midrule
+生成（条件模型，两种编码） & \DistIntervalP / \DistIntervalPe & \DistDurationP & \DistPitchClass \\
+真实语料自身的抽样波动 & $\approx0.03$ & $\approx0.03$ & -- \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+条件注入起作用的方式是\emph{音程}：生成样本的音程分布与语料的距离只有 \DistIntervalP 左右，
+与真实样本之间的抽样波动同量级；时值略差；音级分布则明显偏离。
+这与预检的结论互相印证——音程是地域身份的主要载体，模型恢复的也正是这一层。
+
+\textbf{为什么音级没学会？} 本文为这个问题专门设计了一个条件：训练时做 $\pm5$ 半音移调增广，
+并把实际移调量 $s$ 作为条件注入，于是推理时 $s=0$ 应当要求模型生成“未移调”的语料。
+移调旋钮确实工作（斜率 \ShiftSlope），说明 $s$ 被用上了；但音级分布仍然被打平。
+最可能的原因是冗余：模型在输入里已经能看到绝对音高，$s$ 提供的信息是重复的，
+而“把整条旋律放在同一个调上”这个约束在局部去噪目标里没有直接的压力。
+这是一个可以继续做的方向，不是本文能回答的问题。
+
+\textbf{一个附带发现：$n$-gram 在高扰动下反超。} $t=32$ 时输入无信息，
+逐格准确率比的是先验。计数先验保留了语料在少数几个调上集中的事实，而神经先验把它抹平了
+（音级分布距离 \DistPitchClass）。于是 $n$-gram 的样本更容易与参考曲目“撞调”，
+逐格命中率反而更高（9.7\% 对 7.6\%）。这个对比说明：\emph{神经模型的优势在“用观测”，
+不在“记住边缘分布”}。
+
+\subsection{两种编码的账}
+\label{sec:encodingresult}
+
+两种编码在同一个 $t$ 上并不是同一个任务。表~\ref{tab:recon} 里“不动”这一行就是证据：
+网格编码下“不动”的整音符准确率是 \ReconIdent，事件编码下只有 \NoteExactIdente；
+逐格音高是 \FrameIdent 对 \FrameIdente。原因在加噪通道：网格编码扰动一格，
+影响的是一个十六分位置；事件编码扰动一个 token，\emph{同时}改掉音高与时值，
+于是一个时值错误会把后面整条时间轴推歪。同一个名义扰动率 $t$，事件编码破坏的音乐信息多得多。
+
+因此本文不比较两种编码的绝对准确率，只比较三件可比的事：
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=2pt]
+\item \textbf{相对“不动”的增量}。逐格音高：网格 \FrameIdent $\to$ \FrameP（\GainFrame），
+      事件 \FrameIdente $\to$ \FramePe（\GainFramee）；被改动格：网格 \ReconUnknownIdent $\to$
+      \ReconUnknownP，事件 \UnknownIdente $\to$ \UnknownPe。两种编码上模型都大幅超过基线，
+      增量的大小取决于通道破坏了多少信息。
+\item \textbf{token 预算}。网格编码要用 \TokenRatio 倍的 token 才能携带同样多的音符
+      （\S\ref{sec:budget}）。这是表示本身的代价，与模型无关。
+\item \textbf{生成质量}。同一套指标下，网格模型生成的音符密度是 \DensityP（语料 \DensityRef），
+      事件模型是 \DensityPe——后者偏密 \DenseGap。音程距离两者相当（\DistIntervalP 对 \DistIntervalPe）。
+\end{enumerate}
+
+于是选择编码的依据是三条权衡：
+\textbf{预算}（事件每个音符一个 token，网格每个音符约 \MeanTicks 个）；
+\textbf{可解释的推断}（网格词表 39，精确的 $n$-gram 后验滤波可行，状态空间 $39^2$；
+事件词表 608，同样的计算不可行——本文的 $n$-gram 基线只能建在网格上，这不是偷懒，
+而是编码本身的性质）；\textbf{时间轴的稳定性}（网格有节拍坐标，位置嵌入就是节拍位置，
+但错误会沿时间轴传播；事件没有坐标，却也不会因为一个时值错误而整体错位）。
+上一版的双通道编码是第四种折中：它省 token，但两路独立 softmax 带来“整音符 $\le$ min(音高, 时值)”
+的结构性上限。本文把它并成联合词表，正是为了把这个上限去掉。
+
+\subsection{课堂四章的同台比较}
+\label{sec:chapters}
+
+表~\ref{tab:baselines} 与图~\ref{fig:baselines} 把四章的生成器放在同一张表里。
+
+\input{tables/tab_baselines}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.74\linewidth]{baselines.pdf}
+\caption{横轴是音程分布与真实语料的距离，纵轴是被判为所请求省份的比例。
+左上角是“又像这个省、又像民歌”的理想位置；扩散模型（深蓝/橙）与遗传算法（绿）
+落在两个不同的角上。}
+\label{fig:baselines}
+\end{figure}
+
+一元随机（第 1 章）的条件一致性是 \StyleIID，一阶马尔科夫 \StyleMarkovOne，三阶 \StyleMarkovThree——
+都在随机水平附近，因为它们没有条件，也不该有。
+
+真正有意思的是另外两件事。
+
+\textbf{第一，马尔科夫链在自由生成时会漂。} 三阶马尔科夫的音程距离是 \DistIntervalMarkov、
+音符密度 \DensityMarkovThree——它比一元随机还差。这不是实现错误，而是自回归生成的老问题：
+训练时每一步都看着真值，生成时看着自己上一步的输出，误差累积，几步之后就离开了语料的流形。
+一元随机反而“稳定”，因为它根本没有动力学。这解释了为什么第 2 章的方法适合做\emph{推断}
+（本文的 $n$-gram 后验在重建上确实有效），不适合做\emph{自由生成}。
+
+\textbf{第二，遗传算法能骗过尺子，但骗不过耳朵。} 它的条件一致性是 \StyleGA，
+远高于扩散模型的 \StyleP——因为它直接把那把尺子当适应度在优化，恢复率算出来是 \RecoveredGA，
+即“超过了真实语料的天花板”。但同一样本的大跳率是 \LeapGA（语料 \LeapRef）、
+音符密度 \DensityGA（语料 \DensityRef）、五声契合度 \GAPent（语料 \PentRef）：
+它生成的旋律对分类器来说极像某个省，对音乐来说已经不太像民歌了。
+
+把三件事放在一起，这张表说的是：\emph{在这三个维度上，没有一种方法同时赢}。
+遗传算法赢在“骗尺子”，马尔科夫赢在“便宜”，扩散模型是唯一在“恢复了一部分风格”
+与“仍然像民歌”之间同时站住的。这也是本文坚持把听感实验留白的理由：
+“像不像民歌”这一列，只有耳朵能填。
+
+\subsection{去噪步数}
+\label{sec:steps}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{steps.pdf}
+\caption{去噪步数的影响。左：条件一致性；右：音程分布距离。横轴取对数并反向，
+向右是步数减少的方向。}
+\label{fig:steps}
+\end{figure}
+
+从纯噪声出发只去噪 16、8、4 步（图~\ref{fig:steps}），条件一致性从 \StyleP 变成
+\StyleSixteen、\StyleEight、\StyleFour；音程距离从 \DistIntervalP 变成 \DistStepsSixteen、\DistStepsEight、\DistStepsFour。
+读数很清楚：\textbf{16 步与 32 步没有区别，8 步开始变差，4 步明显变差}。
+原因不是模型不会跳步——第~\ref{sec:methods} 节的闭式反向步对跳步是精确的——
+而是步数少了以后，每一跳要跨过的 $\Delta\abar$ 太大，后验的两点混合退化成
+“几乎全靠模型先验”，观测的约束被摊薄。作业要求“去噪一定步数”，
+这个扫描就是那条要求下的定量回答：在这个模型上，16 步够用，8 步是下限。
+
+\subsection{听感：装置与待填的表}
+
+听感实验的数据还没有回收。这里给出的是装置、刺激与预注册的分析方案，
+以及一张骨架表（表~\ref{tab:listening}）。装置见附录~\ref{app:listening}。
+
+\input{tables/tab_listening}
+
+之所以把“留白”写进论文而不是省略，是因为这三组比较的问题在数值上是不可替代的：
+T1 问“指标好的听起来好吗”，T2 问“\StyleP 的条件一致性能不能被耳朵听出来”，
+T3 问“扩散模型比三阶马尔科夫更像人唱的吗”。三个问题都没有符号指标能回答。
+装置已经把这三件事做成了双盲、随机化、可导出的 24 题，剩下的部分需要人。
+
+% ======================================================================
+\section{讨论}
+\label{sec:discuss}
+
+\subsection{“条件有用”是什么意思}
+
+本文的结果允许一个比“条件有用/没用”更精确的说法。把它拆成三层：
+
+\textbf{第一层：条件改变了输出吗？} 改了。同噪声换条件的距离比是 \CrossRatioP 对 \CrossRatioA，
+后者等于 1。这一层不依赖任何分类器，只是比较输出之间的距离。
+
+\textbf{第二层：改变的方向对吗？} 部分对。条件一致性 \StyleP 显著高于随机水平 \Chance，
+但离天花板 \CeilWindow 还有距离；风格迁移只把输出从源省拉走一部分（\TransferTarget 对 \TransferSource）。
+
+\textbf{第三层：这种“对”是学到的分布还是记住了曲子？} 这一层本文只能给出间接证据：
+训练集与测试集按同名组切分、窗口按移调不变指纹去重，所以模型不能靠复现同一首曲子得分；
+而且生成样本的音程分布与真实语料的距离（\DistIntervalP）与真实样本自身的抽样波动同量级。
+但这不等于证明了“学到了风格”——一个更强的检验是让听者盲听（听感实验的 T2），
+或用完全不同来源的民歌做外推。本文没有做这两件事，因此第三层是开放问题。
+
+把这三层分开的好处是：上一版把“模型的输出分布接近语料”当成“学到了”，
+而本文可以指出，接近语料只是第一、二层，第三层需要另外的证据。
+
+\subsection{度量与目标之间的四处偏差}
+
+上一版总结了三个指标偏差（分母自选择、二值化、指标与目标错配），本文继承它们，
+并因为引入了分类器而多出一处。
+
+\textbf{（1）分母自选择。} “起音处音高一致率”只在两侧都有起音的位置上算。
+模型若少生成音符，剩余的音更容易对上，指标偏高；本文因此同时报告起音召回与音符数比。
+
+\textbf{（2）二值化。} 音高错一个半音与错一个八度在指标里同罪。本文用轮廓方向一致率
+与大跳率补这一维，但它们仍然是符号层面的量。
+
+\textbf{（3）指标与目标错配。} 整音符准确率奖励“保守”，听感偏好“像民歌”。
+上一版已经看到取最大在重建上最优、在生成上塌缩成单音；本文因改用联合编码与采样解码，
+这个问题不再出现，但“指标好=听感好”仍然没有被证明——这正是听感实验的位置。
+
+\textbf{（4）尺子可以被优化。} 这是新的。省份一致性用的是分类器，而分类器是一个可微（或至少可搜索）
+的函数，遗传算法可以直接把它优化到 \StyleGA。任何用分类器做风格度量的工作，
+都应当报告这个“被直接优化时的上界”，否则一致性数字会被误读为风格学习的证据。
+本文的做法是把两者并列（表~\ref{tab:baselines}），并明确前者不能替代后者。
+
+\subsection{编码怎么选}
+
+把第~\ref{sec:encodingresult} 节的三条理由整理成一张决策表：
+
+\begin{center}
+\small
+\begin{tabular}{p{0.22\linewidth}p{0.34\linewidth}p{0.34\linewidth}}
+\toprule
+ & 网格 $\g$ & 事件 $\ev$ \\
+\midrule
+token 预算 & 每个音符约 \MeanTicks 个 token & 每个音符 1 个 token \\
+精确推断 & 词表 39，$n$-gram 后验可算 & 词表 608，不可算 \\
+节拍坐标 & 有（位置即节拍位置） & 无 \\
+时值的表示 & 延长链，需“数格子” & 直接给出 \\
+时间轴稳定性 & 一处时值错，后续起点全平移 & 同样会漂，但不会整体错位 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+如果目标是\emph{可解释的推断}（本文的重建任务、$n$-gram 对照、掩码估计），选网格；
+如果目标是\emph{在固定算力下生成更长的音乐}、且不希望一处时值错误把整条时间轴推歪，选事件。两者都不是“更正确”的表示，
+它们的差别是资源放在哪条轴上。这一结论比“换编码值 1.5 个百分点”更有用，
+因为它可以迁移到别的语料与别的任务上。
+
+\subsection{局限}
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=2pt]
+\item \textbf{听感数据尚未回收。} 装置与方案就绪，判定需要人。这是本文最大的空缺，
+      也是它为什么把“留白”写进表~\ref{tab:listening} 而不是含糊带过。
+\item \textbf{省份是地域风格的粗糙代理。} 一个省内还有方言区、体裁（号子、山歌、小调）
+      与题材的差异；十一分类只是把这种差异投影到一个行政标签上。更强的设计应当用
+      “体裁 $\times$ 方言区”作条件，但语料里的标注不足以支撑。
+\item \textbf{记谱本身已经是二次加工。} 我们学到的是“记谱者的写法”，不是“唱法”：
+      滑音、颤音、衬词、自由节拍都不在表示里。
+\item \textbf{连音线的处理是保守的。} 语料里有约 4.9 万个只带单侧标记的 tie/延音标记没有合并，
+      宁可保留成同音重复，也不冒把连奏线误并成时值的风险。这会略微抬高同音率。
+\item \textbf{两个种子、240 轮。} 区间覆盖测试集抽样与种子差异，不覆盖语料抽样；
+      轮数是算力约束下的折中（第~\ref{sec:design} 节）。
+\item \textbf{尺子的分母偏保守。} 条件一致性以线性尺子的 \CeilWindow 为分母；
+      梯度提升树能到 \CeilGB，若以它为分母，恢复率会更低。本文选择保守的分母，
+      并在表~\ref{tab:probe} 里把两个数都列出。
+\end{enumerate}
+
+% ======================================================================
+\section{结论}
+
+本文在十一个省的 10,228 首单声部民歌上，比较了两种把旋律写成整数的方法，训练了八个
+只差一张省份嵌入表的离散扩散模型，并且在不用“已知掩码”的前提下测量了生成与重建。
+
+三个结论。
+
+\textbf{一，地域风格是可测的，而且它主要在音程里。} 只看音符，十一个省可以被一个线性分类器
+以 \CeilWindow 分开，强学习器到 \CeilGB。特征消融指向音程，节奏次之，调式最弱。
+这个测量本身是本文最有把握的部分，因为它不依赖任何生成模型。
+
+\textbf{二，条件注入恢复了这个可辨识信号的一部分，而不是全部。} 条件模型 \StyleP，
+大杂烩 \StyleA，归一化恢复率 \RecoveredP。条件确实在改变输出（距离比 \CrossRatioP 对 1.0），
+也确实把输出朝请求的方向推（迁移 \TransferTarget 对源省 \TransferSource），
+但离天花板还有明显距离。把它写成“学会了地域风格”会过强。
+
+\textbf{三，编码的选择是预算的选择，不是准确率的选择。} 两种编码的重建准确率相差 \EncodingGap，
+但网格编码要多花 \TokenRatio 倍的 token；反过来，只有网格的小词表让精确的贝叶斯对照成为可能。
+这个交换比是可以带到别的语料上的结论。
+
+以及一个方法论的结论：\emph{用分类器做风格度量时，必须报告该分类器被直接优化时能到多高}。
+遗传算法用同一个分类器作适应度，条件一致性 \StyleGA，高于扩散模型；
+如果不报告这个数，读者会把“骗过尺子”误读成“学到风格”。
+
+最后是那份留白：听感实验的装置、刺激与预注册分析已经就绪，真人的判定还没有。
+符号指标能说“音高对了多少”，说不了“像不像民歌”。这句话在本文里不是修辞，
+而是一张等待填写的表（表~\ref{tab:listening}）。
+
+% ======================================================================
+\appendix
+\section{完整结果矩阵}
+\label{app:matrix}
+
+上一版的教训之一是：附录只放一档扰动，导致一个显著的负结果在正文里看不到。
+本文把四档全部列出，包括那些不利的行。
+
+\input{tables/tab_matrix}
+
+\section{复现}
+\label{app:reproduce}
+
+\subsection{环境与命令}
+
+全部代码只依赖 Python、NumPy 与 PyTorch（图与表另需 matplotlib）。
+训练与推理在一张 RTX 3090 上完成；预处理、指标与统计在 CPU 上完成。
+
+\begin{verbatim}
+ck=runs/gene_P_s4721/checkpoint.pt
+out=output/gene_P_s4721
+
+python prepare.py  --archives archives --out data
+python encode.py   --data data
+python train.py    --kind gene --condition \
+                   --seed 4721 --epochs 240 --out $out
+python sample.py   --checkpoint $ck --out $out --count 256
+python evaluate.py --checkpoint $ck --out $out \
+                   --repeats 4 --ngram
+python gen_eval.py --input $out --out $out
+python baselines.py --out output/baseline
+python controllability.py --checkpoint $ck --out output
+python collect.py  --output output --out paper/derived.json
+python paper/make_assets.py --figures
+\end{verbatim}
+
+\subsection{超参数从检查点读出}
+
+上一版的复现命令漏了 \code{--lr 0.0008}，照命令跑复现不出论文的数字。
+本文的每条命令都由检查点里的 \code{config} 反向生成（\code{paper/commands.py}），
+不手写；表~\ref{tab:models} 的参数、训练窗数、选定轮同样直接读自检查点。
+
+\subsection{单元检查}
+
+\begin{verbatim}
+python -m unittest discover -s tests -t .
+\end{verbatim}
+
+二十一个检查覆盖：两种编码的往返恒等、网格总时长守恒、事件词表覆盖全部
+（音高、时值）组合、指标的恒等性与单错惩罚、五声契合度的两端、
+尺子的可分性、反向链对“完美去噪器”的 $100\%$ 还原、
+调度的单调性、条件模型与非条件模型除省份表外逐张量相同、
+移调只动音高不动延长、前向配对保留干净目标。
+
+\section{试听材料与听感实验}
+\label{app:listening}
+
+\code{media/} 下有九段音频与对应的 MusicXML：一条测试集原曲、它在 $t=16$ 的受扰版本、
+两条重建（模型 P / 模型 A）、两条条件生成（陕西 / 江苏）、一条无条件生成、
+一条三阶马尔科夫样本、一条遗传算法样本。合成参数写在 \code{assets.py}：
+22.05 kHz、加法合成（基频加二三四次谐波）、拨弦包络、迟到起振的轻微颤音。
+
+\code{listening/} 是双盲试听装置。用任意静态服务器打开即可：
+\begin{verbatim}
+python -m http.server -d listening 8000
+\end{verbatim}
+页面只读 \code{stimuli.json}（音符序列），不读 \code{key.json}（方法标签）。
+听者结束时导出 CSV，放进 \code{listening/responses/}，再运行
+\code{python listening/analyze.py} 就会把表~\ref{tab:listening} 填满。
+
+\section{规模阶梯}
+\label{app:scale}
+
+本文不把“规模”当作一条主线：主模型的容量与 \NTrainGene 个训练窗相称，
+规模只作一次合理性检查，回答“结论会不会只是模型太小”。
+
+\input{tables/tab_scale}
+
+% ======================================================================
+\begin{thebibliography}{99}
+\small
+\bibitem{wang2026lecture} 王杰. 机器作曲（《音乐与数学》课程讲义）. 北京大学数学科学学院, 2026.
+\bibitem{acfs} 中国民歌集成数字化发行包（ACFS v261104）.
+  \url{https://github.com/m-july/Anthology-of-Chinese-Folk-Songs}, 2026.
+\bibitem{minjian1980} 中国民间歌曲集成全国编辑委员会. 中国民间歌曲集成. 中国 ISBN 中心.
+\bibitem{jiang1982} 江明惇. 汉族民歌概论. 上海文艺出版社, 1982.
+\bibitem{li1959} 黎英海. 汉族调式及其和声. 上海文艺出版社, 1959.
+\bibitem{ho2020ddpm} J. Ho, A. Jain, P. Abbeel. Denoising Diffusion Probabilistic Models.
+  \emph{NeurIPS}, 2020.
+\bibitem{austin2021d3pm} J. Austin, D. Johnson, J. Ho, D. Tarlow, R. van den Berg.
+  Structured Denoising Diffusion Models in Discrete State-Spaces. \emph{NeurIPS}, 2021.
+\bibitem{vaswani2017attention} A. Vaswani et al. Attention Is All You Need. \emph{NeurIPS}, 2017.
+\bibitem{peebles2023dit} W. Peebles, S. Xie. Scalable Diffusion Models with Transformers.
+  \emph{ICCV}, 2023.
+\bibitem{ho2022cfg} J. Ho, T. Salimans. Classifier-Free Diffusion Guidance.
+  \emph{NeurIPS Workshop on Deep Generative Models}, 2021.
+\bibitem{dhariwal2021beat} P. Dhariwal, A. Nichol. Diffusion Models Beat GANs on Image Synthesis.
+  \emph{NeurIPS}, 2021.
+\bibitem{huang2019music} C.-Z. A. Huang et al. Music Transformer. \emph{ICLR}, 2019.
+\bibitem{mittal2021symbolic} G. Mittal, J. Engel, C. Hawthorne, I. Simon.
+  Symbolic Music Generation with Diffusion Models. \emph{ISMIR}, 2021.
+\bibitem{conklin1995} D. Conklin, I. H. Witten. Multiple Viewpoint Systems for Music Prediction.
+  \emph{Journal of New Music Research}, 24(1):51--73, 1995.
+\bibitem{pearce2004} M. T. Pearce, G. A. Wiggins. Improved Methods for Statistical Modelling of
+  Monophonic Music. \emph{Journal of New Music Research}, 33(4):367--385, 2004.
+\bibitem{temperley2001} D. Temperley. \emph{The Cognition of Basic Musical Structures}.
+  MIT Press, 2001.
+\bibitem{huron2006} D. Huron. \emph{Sweet Anticipation}. MIT Press, 2006.
+\bibitem{holland1975} J. H. Holland. \emph{Adaptation in Natural and Artificial Systems}.
+  University of Michigan Press, 1975.
+\bibitem{efron1993} B. Efron, R. J. Tibshirani. \emph{An Introduction to the Bootstrap}.
+  Chapman \& Hall, 1993.
+\bibitem{fleiss1971} J. L. Fleiss. Measuring Nominal Scale Agreement among Many Raters.
+  \emph{Psychological Bulletin}, 76(5):378--382, 1971.
+\end{thebibliography}
+
+\end{document}

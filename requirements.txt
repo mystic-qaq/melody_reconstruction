@@ -1,0 +1,4 @@
+numpy>=1.24
+torch>=2.0
+matplotlib>=3.6   # 只用于生成论文图表
+scikit-learn>=1.2 # 只用于 province_probe.py 的旁证（可选）

@@ -1,0 +1,60 @@
+\begin{table}[htbp]
+\centering
+\caption{完整档位矩阵。不做“只挑一档”的删减：负结果与正结果同样列出。}
+\label{tab:matrix}
+\small
+\begin{tabular}{lcccc}
+\toprule
+整音符准确率（\%） & $t=8$ & $t=16$ & $t=24$ & $t=32$ \\
+\midrule
+\multicolumn{5}{l}{\emph{网格 $\mathcal{G}$}} \\
+\quad 不动 & 68.7 & 25.8 & 5.0 & 0.6 \\
+\quad $n$-gram(3) & 66.6 & 21.5 & 2.6 & 1.2 \\
+\quad 本模型 P & 73.2 & 27.9 & 4.0 & 1.2 \\
+\quad 本模型 A & 73.1 & 28.7 & 4.0 & 1.2 \\
+\multicolumn{5}{l}{\emph{事件 $\mathcal{E}$}} \\
+\quad 不动 & 14.8 & 3.1 & 0.6 & 0.0 \\
+\quad $n$-gram(3) & -- & -- & -- & -- \\
+\quad 本模型 P & 27.8 & 10.0 & 3.3 & 1.1 \\
+\quad 本模型 A & 28.5 & 10.1 & 3.3 & 1.0 \\
+\bottomrule
+\end{tabular}
+\par\vspace{6pt}
+
+\begin{tabular}{lcccc}
+\toprule
+被改动音符的音高（\%） & $t=8$ & $t=16$ & $t=24$ & $t=32$ \\
+\midrule
+\multicolumn{5}{l}{\emph{网格 $\mathcal{G}$}} \\
+\quad 不动 & 86.1 & 52.3 & 17.1 & 2.5 \\
+\quad $n$-gram(3) & 88.2 & 55.7 & 16.1 & 9.9 \\
+\quad 本模型 P & 88.4 & 56.1 & 15.6 & 8.1 \\
+\quad 本模型 A & 88.3 & 56.8 & 15.5 & 8.1 \\
+\multicolumn{5}{l}{\emph{事件 $\mathcal{E}$}} \\
+\quad 不动 & 40.1 & 18.7 & 6.9 & 2.6 \\
+\quad $n$-gram(3) & -- & -- & -- & -- \\
+\quad 本模型 P & 49.4 & 28.9 & 14.8 & 7.6 \\
+\quad 本模型 A & 49.9 & 29.3 & 15.0 & 7.2 \\
+\bottomrule
+\end{tabular}
+\par\vspace{6pt}
+
+\begin{tabular}{lcccc}
+\toprule
+被改动格子的音高（\%） & $t=8$ & $t=16$ & $t=24$ & $t=32$ \\
+\midrule
+\multicolumn{5}{l}{\emph{网格 $\mathcal{G}$}} \\
+\quad 不动 & 0.0 & 0.0 & 0.0 & 0.0 \\
+\quad $n$-gram(3) & 30.5 & 19.2 & 10.5 & 9.7 \\
+\quad 本模型 P & 49.0 & 29.9 & 11.2 & 7.6 \\
+\quad 本模型 A & 49.3 & 30.4 & 10.9 & 7.7 \\
+\multicolumn{5}{l}{\emph{事件 $\mathcal{E}$}} \\
+\quad 不动 & 0.0 & 0.0 & 0.0 & 0.0 \\
+\quad $n$-gram(3) & -- & -- & -- & -- \\
+\quad 本模型 P & 39.7 & 25.2 & 13.8 & 7.6 \\
+\quad 本模型 A & 40.5 & 24.9 & 13.8 & 7.2 \\
+\bottomrule
+\end{tabular}
+\par\vspace{6pt}
+
+\end{table}

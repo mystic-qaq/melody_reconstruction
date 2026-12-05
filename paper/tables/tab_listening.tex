@@ -1,0 +1,19 @@
+\begin{table}[htbp]
+\centering
+\caption{听感实验的待填骨架。每一格的定义在此写死，收到 CSV 后用 \code{listening/analyze.py}
+一次填满；本文不预设任何数值。}
+\label{tab:listening}
+\small
+\begin{tabular}{lcccc}
+\toprule
+题组 & 比较 & 判定数 & 偏好比例 [95\% CI] & 检验 \\
+\midrule
+T1 重建保真 & 模型 P vs 模型 A & $8\times N$ & 待填 & 二项检验（$H_0:0.5$） \\
+T2 地域风格 & 模型 P vs 模型 A & $8\times N$ & 待填 & 二项检验 \\
+T3 自然度 & 模型 P vs 三阶 $n$-gram & $8\times N$ & 待填 & 二项检验 \\
+\midrule
+分层 & 受训 vs 未受训 & -- & 待填 & Fisher 精确检验 \\
+一致性 & 听者间 & -- & 待填 & Fleiss' $\kappa$ \\
+\bottomrule
+\end{tabular}
+\end{table}

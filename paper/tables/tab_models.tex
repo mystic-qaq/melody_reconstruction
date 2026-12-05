@@ -1,0 +1,20 @@
+\begin{table}[htbp]
+\centering
+\caption{八个主模型。P 与 A 只差一张省份嵌入表，其余逐张量相同。上限统一为 240 轮；event·P·种子 4721 因启动较早跑到 283 轮，其检查点同样由验证集选出。验证损失只在同一编码、同一增广设置内可比：带移调增广的模型要额外推断移调量，任务更难。}
+\label{tab:models}
+\small
+\begin{tabular}{llcccccc}
+\toprule
+运行 & 编码 & 条件 & 参数 & 训练窗 & 选定轮 & 验证损失 \\
+\midrule
+event·A·s4721 & 事件 $\mathcal{E}$ & A & 7.44M & 21,926 & 240/240 & 1.7166 \\
+event·A·s4722 & 事件 $\mathcal{E}$ & A & 7.44M & 21,926 & 235/240 & 1.7425 \\
+event·P·s4721 & 事件 $\mathcal{E}$ & P & 7.44M & 21,926 & 283/350 & 1.7002 \\
+event·P·s4722 & 事件 $\mathcal{E}$ & P & 7.44M & 21,926 & 212/240 & 1.7310 \\
+gene·A·s4721 & 网格 $\mathcal{G}$ & A & 7.16M & 19,856 & 239/240 & 0.7674 \\
+gene·A·s4722 & 网格 $\mathcal{G}$ & A & 7.16M & 19,856 & 240/240 & 0.7642 \\
+gene·P·s4721 & 网格 $\mathcal{G}$ & P & 7.17M & 19,856 & 240/240 & 0.7628 \\
+gene·P·s4722 & 网格 $\mathcal{G}$ & P & 7.17M & 19,856 & 240/240 & 0.7579 \\
+\bottomrule
+\end{tabular}
+\end{table}

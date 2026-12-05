@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>民歌听感实验 · 双盲试听</title>
+<style>
+  :root{
+    --ink:#1b1b1b; --sub:#5b6470; --line:#d8dde4; --bg:#fbfbf9; --card:#ffffff;
+    --accent:#1f4a78; --accent-soft:#e8eef6; --warm:#b5713a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:16px/1.65 "Songti SC","SimSun",Georgia,serif;}
+  .wrap{max-width:760px;margin:0 auto;padding:32px 20px 80px;}
+  h1{font:600 24px/1.3 "Heiti SC","SimHei",sans-serif;margin:0 0 6px}
+  .lede{color:var(--sub);font-size:14.5px;margin:0 0 22px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;
+        padding:20px 22px;margin:0 0 18px}
+  .card h2{font:600 17px/1.4 "Heiti SC","SimHei",sans-serif;margin:0 0 10px}
+  .prompt{font-size:16.5px;margin:0 0 8px}
+  .hint{color:var(--sub);font-size:13.5px;margin:0 0 12px}
+  .opt{display:flex;align-items:center;gap:12px;border:1px solid var(--line);
+       border-radius:8px;padding:10px 12px;margin:0 0 10px}
+  .opt.playing{background:var(--accent-soft);border-color:var(--accent)}
+  .tag{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;
+       border-radius:50%;background:var(--accent-soft);color:var(--accent);
+       font:600 14px/1 "Heiti SC",sans-serif;flex:none}
+  .label{flex:1;font-size:15px}
+  .state{font-size:12.5px;color:var(--sub);min-width:64px;text-align:right}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+  button{font:15px/1 "Heiti SC","SimHei",sans-serif;padding:10px 16px;border-radius:7px;
+         border:1px solid var(--accent);background:#fff;color:var(--accent);cursor:pointer}
+  button.primary{background:var(--accent);color:#fff}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  .conf{display:flex;gap:6px}
+  .conf button{width:38px;padding:8px 0;text-align:center}
+  .conf button.on{background:var(--accent);color:#fff}
+  .bar{height:5px;background:var(--line);border-radius:3px;overflow:hidden;margin:0 0 22px}
+  .bar > i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
+  .meta{color:var(--sub);font-size:13px}
+  .warn{color:var(--warm);font-size:13.5px}
+  input[type=text]{font:15px/1.4 inherit;padding:9px 11px;border:1px solid var(--line);
+                   border-radius:7px;width:100%;max-width:320px}
+  .done{text-align:center;padding:28px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>民歌听感实验</h1>
+  <p class="lede">双盲试听 · 约 20 分钟 · 音频由浏览器实时合成，耳机或音箱均可。</p>
+  <div class="bar"><i id="progress"></i></div>
+
+  <div id="intro" class="card">
+    <h2>开始之前</h2>
+    <p class="hint">请填一个代号（姓名拼音缩写即可）。代号只用来区分作答者，
+      不会上传到任何服务器；作答保存在本机浏览器，结束时手动导出 CSV 交回。</p>
+    <p><input type="text" id="listener" placeholder="例如 zs" autocomplete="off"></p>
+    <p class="hint">请如实选择音乐经历，这会用作分层分析的依据：</p>
+    <div class="row" id="training">
+      <button data-v="0">未受训练（＜3 年）</button>
+      <button data-v="1">受过训练（≥3 年）</button>
+    </div>
+    <div class="row"><button class="primary" id="start" disabled>开始实验</button></div>
+    <p class="warn" id="intro-warn"></p>
+  </div>
+
+  <div id="stage"></div>
+
+  <div id="outro" class="card" style="display:none">
+    <h2>感谢</h2>
+    <p class="hint">作答已保存在本机。点击下面的按钮导出 CSV，连同代号一起交回。</p>
+    <div class="row">
+      <button class="primary" id="export">导出 CSV</button>
+      <button id="restart">重新开始</button>
+    </div>
+    <p class="hint" id="summary"></p>
+  </div>
+</div>
+
+<script>
+"use strict";
+const STATE_KEY = "music-math-listening-v3";
+let design = null, listener = "", trained = null, answers = {}, index = 0;
+let audio = null, playing = false, shownAt = 0;
+
+/* ---------------------------------------------------------------- audio */
+function context(){
+  if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+  return audio;
+}
+
+// Additive synthesis with a plucked envelope: the browser twin of assets.py.
+function schedule(ctx, notes, startAt, bpm){
+  const step = 60 / bpm / 4;
+  let cursor = startAt;
+  const master = ctx.createGain();
+  master.gain.value = 0.85;
+  master.connect(ctx.destination);
+  for (const [midi, ticks] of notes){
+    const span = ticks * step;
+    if (midi > 0){
+      const freq = 440 * Math.pow(2, (midi - 69) / 12);
+      const gain = ctx.createGain();
+      gain.connect(master);
+      gain.gain.setValueAtTime(0.0001, cursor);
+      gain.gain.linearRampToValueAtTime(0.26, cursor + 0.012);
+      gain.gain.setTargetAtTime(0.09, cursor + 0.012, 0.30);
+      gain.gain.setTargetAtTime(0.0001, cursor + Math.max(0.06, span - 0.04), 0.012);
+      for (const [mult, amp] of [[1, 1], [2, 0.28], [3, 0.10], [4, 0.04]]){
+        const osc = ctx.createOscillator();
+        const level = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq * mult;
+        level.gain.value = amp;
+        osc.connect(level); level.connect(gain);
+        osc.start(cursor); osc.stop(cursor + span + 0.08);
+      }
+    }
+    cursor += span;
+  }
+  return cursor - startAt;
+}
+
+function play(item, which, node, after){
+  if (playing) return;
+  const ctx = context();
+  if (ctx.state === "suspended") ctx.resume();
+  const notes = which < 0 ? item.cue : item.options[which].notes;
+  const seconds = schedule(ctx, notes, ctx.currentTime + 0.08, design.bpm);
+  playing = true;
+  node.classList.add("playing");
+  setTimeout(() => {
+    node.classList.remove("playing");
+    playing = false;
+    item.played = item.played || {};
+    item.played[which] = true;
+    after();
+  }, (seconds + 0.3) * 1000);
+}
+
+/* ---------------------------------------------------------------- state */
+function load(){
+  try { return JSON.parse(localStorage.getItem(STATE_KEY)) || null; } catch(e){ return null; }
+}
+function save(){
+  localStorage.setItem(STATE_KEY, JSON.stringify({listener, trained, answers}));
+}
+function shuffle(list, seed){
+  let s = (seed >>> 0) || 1;
+  const out = list.slice();
+  for (let i = out.length - 1; i > 0; i--){
+    s = (s * 1664525 + 1013904223) >>> 0;
+    const j = s % (i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+function seedOf(text){
+  return Array.from(text).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+}
+
+// The order each listener sees is a function of their code, not of when they clicked,
+// so a reload reproduces exactly the same page.
+function applyOrder(){
+  const seed = seedOf(listener || "anon");
+  design.blocks.forEach((block, b) => block.items.forEach((item, i) => {
+    const base = item.base || item.options.map(o => o);
+    item.base = base;
+    const order = shuffle(base.map((_, k) => k), seed ^ (b * 977 + i * 31 + 17));
+    item.order = order;
+    item.options = order.map(k => base[k]);
+    item.played = {};
+  }));
+}
+
+/* ---------------------------------------------------------------- render */
+function totalItems(){ return design.blocks.reduce((n, b) => n + b.items.length, 0); }
+function answered(){ return design.blocks.reduce((n, b) =>
+    n + b.items.filter(item => answers[item.id] !== undefined).length, 0); }
+
+function locate(){
+  let left = index;
+  for (const block of design.blocks){
+    if (left < block.items.length) return {block, item: block.items[left]};
+    left -= block.items.length;
+  }
+  return null;
+}
+
+function render(){
+  const stage = document.getElementById("stage");
+  document.getElementById("progress").style.width =
+      (100 * answered() / totalItems()).toFixed(1) + "%";
+  if (!design) return;
+  if (index >= totalItems()){
+    stage.innerHTML = "";
+    document.getElementById("outro").style.display = "";
+    document.getElementById("summary").textContent =
+        `已完成 ${answered()} / ${totalItems()} 题。`;
+    return;
+  }
+  const {block, item} = locate();
+  if (!item.shownAt) item.shownAt = Date.now();
+  const allPlayed = item.options.every((_, i) => item.played && item.played[i]);
+  const letters = ["一", "二", "三"];
+  stage.innerHTML = `
+    <div class="card">
+      <h2>${block.title} · 第 ${index + 1} / ${totalItems()} 题</h2>
+      <p class="prompt">${block.prompt}</p>
+      <p class="hint">${block.hint}</p>
+      ${item.cue ? `<div class="opt" id="cue"><span class="tag">范</span>
+        <span class="label">参照旋律</span>
+        <button id="cue-play">播放</button></div>` : ""}
+      ${item.options.map((option, i) => `
+        <div class="opt" id="opt${i}">
+          <span class="tag">${letters[i]}</span>
+          <span class="label">第 ${letters[i]} 条</span>
+          <button data-play="${i}">播放</button>
+          ${allPlayed ? `<button class="primary" data-pick="${i}">选它</button>` : ""}
+        </div>`).join("")}
+      <p class="hint">${allPlayed ? "两条都听完了，请选择。" :
+          "每条至少完整播放一遍后才会出现选项。"}</p>
+      <div class="row">
+        <span class="meta">把握程度（1 = 猜的，5 = 很确定）</span>
+        <div class="conf" id="conf">
+          ${[1,2,3,4,5].map(v => `<button data-conf="${v}"
+             class="${answers[item.id + ":conf"] === v ? "on" : ""}">${v}</button>`).join("")}
+        </div>
+      </div>
+    </div>`;
+  const cuePlay = document.getElementById("cue-play");
+  if (cuePlay) cuePlay.onclick = () =>
+      play(item, -1, document.getElementById("cue"), render);
+  stage.querySelectorAll("[data-play]").forEach(node => {
+    node.onclick = () => play(item, Number(node.dataset.play),
+                              document.getElementById("opt" + node.dataset.play), render);
+  });
+  stage.querySelectorAll("[data-pick]").forEach(node => {
+    node.onclick = () => {
+      answers[item.id] = Number(node.dataset.pick);
+      answers[item.id + ":ms"] = Math.round((Date.now() - shownAt) / 100) / 10;
+      answers[item.id + ":conf"] = answers[item.id + ":conf"] || 3;
+      save();
+      index += 1;
+      shownAt = 0;
+      render();
+    };
+  });
+  stage.querySelectorAll("[data-conf]").forEach(node => {
+    node.onclick = () => {
+      answers[item.id + ":conf"] = Number(node.dataset.conf);
+      save(); render();
+    };
+  });
+}
+
+/* ---------------------------------------------------------------- boot */
+async function init(){
+  try {
+    design = await (await fetch("stimuli.json")).json();
+  } catch (error) {
+    document.getElementById("intro").innerHTML =
+      '<h2>需要通过本地服务器打开</h2>' +
+      '<p class="hint">浏览器不允许直接从文件读取 stimuli.json。' +
+      '在仓库根目录运行 <code>python -m http.server -d listening 8000</code>，' +
+      '再打开 <code>http://localhost:8000</code>。</p>';
+    return;
+  }
+  design.bpm = design.bpm || 96;
+  const saved = load();
+  if (saved && saved.listener){
+    listener = saved.listener;
+    trained = saved.trained;
+    answers = saved.answers || {};
+    applyOrder();
+    index = answered();
+    document.getElementById("listener").value = listener;
+    document.getElementById("intro").style.display = "none";
+  } else {
+    document.getElementById("stage").style.display = "none";
+  }
+  render();
+
+  const nameInput = document.getElementById("listener");
+  const startButton = document.getElementById("start");
+  const refresh = () => { startButton.disabled = !(listener && trained !== null); };
+  nameInput.oninput = () => { listener = nameInput.value.trim(); refresh(); };
+  document.querySelectorAll("#training button").forEach(node => {
+    node.onclick = () => {
+      trained = Number(node.dataset.v);
+      document.querySelectorAll("#training button").forEach(other => {
+        other.style.background = other === node ? "var(--accent)" : "#fff";
+        other.style.color = other === node ? "#fff" : "var(--accent)";
+      });
+      refresh();
+    };
+  });
+  startButton.onclick = () => {
+    applyOrder();
+    answers = {}; index = 0; shownAt = 0;
+    save();
+    document.getElementById("intro").style.display = "none";
+    document.getElementById("stage").style.display = "";
+    render();
+  };
+  document.getElementById("export").onclick = () => {
+    const rows = [["listener","trained","item","block","choice","order","confidence","seconds"]];
+    design.blocks.forEach(block => block.items.forEach(item => {
+      rows.push([listener, trained, item.id, block.id,
+                 answers[item.id] === undefined ? "" : answers[item.id],
+                 (item.order || []).join("-"),
+                 answers[item.id + ":conf"] || "",
+                 answers[item.id + ":ms"] || ""]);
+    }));
+    const blob = new Blob([rows.map(r => r.join(",")).join("\n")],
+                          {type: "text/csv;charset=utf-8"});
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `listening_${listener || "anon"}.csv`;
+    link.click();
+  };
+  document.getElementById("restart").onclick = () => {
+    localStorage.removeItem(STATE_KEY);
+    location.reload();
+  };
+}
+init();
+</script>
+</body>
+</html>
