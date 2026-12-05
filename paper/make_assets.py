@@ -387,7 +387,8 @@ def fig_control(derived: dict) -> None:
         sweep = payload.get("sweep") or {}
         if not sweep:
             continue
-        names.append(run.replace("_s4721", "").replace("_", "·"))
+        names.append(run.replace("gene_", "网格·").replace("event_", "事件·")
+                     .replace("_s4721", ""))
         ratios.append(sweep["ratio"])
     if ratios:
         positions = np.arange(len(names))
@@ -404,8 +405,9 @@ def fig_control(derived: dict) -> None:
         if not shift:
             continue
         ax.plot(shift["shifts"], shift["median_offset"], marker="o", ms=3,
-                color=DEEP if "P" in run else OCHRE, lw=1.0,
-                label=run.replace("_s4721", "").replace("_", "·"))
+                color=DEEP if "_P_" in run else OCHRE, lw=1.0,
+                label=run.replace("gene_", "网格·").replace("event_", "事件·")
+                       .replace("_s4721", ""))
     ax.plot([-3, 3], [-3, 3], color=GREY, lw=0.8, ls=":")
     ax.set_xlabel("移调条件 $s$（半音）", fontsize=8)
     ax.set_ylabel("输出音区的实际平移", fontsize=8)
@@ -469,9 +471,20 @@ def fig_baselines(derived: dict) -> None:
                            record["distance_interval_tv"],
                            OCHRE if label == "P" else "#EBD9C4"))
     fig, ax = plt.subplots(figsize=(5.6, 3.1))
+    cluster = []
     for name, top1, tv, colour in points:
-        ax.scatter(tv, top1, s=26, color=colour, edgecolor="white", lw=0.6, zorder=3)
-        ax.annotate(name, (tv, top1), textcoords="offset points", xytext=(4, 3), fontsize=7)
+        ax.scatter(tv, top1, s=34, color=colour, edgecolor="white", lw=0.6, zorder=3)
+        if tv < 0.12:
+            cluster.append((tv, top1))
+        else:
+            dx, dy = {"iid": (-16, -12), "markov3": (4, -13), "markov1": (6, 4),
+                      "markov2": (-10, 6)}.get(name, (6, 4))
+            ax.annotate(name, (tv, top1), textcoords="offset points", xytext=(dx, dy), fontsize=7)
+    if cluster:
+        cx = float(np.mean([x for x, _ in cluster]))
+        cy = float(np.mean([y for _, y in cluster]))
+        ax.annotate("扩散\n（四种配置）", (cx, cy), textcoords="offset points", xytext=(26, 6),
+                    fontsize=7, arrowprops=dict(arrowstyle="-", color=GREY, lw=0.6))
     ax.axhline(1 / 11, color=GREY, lw=0.8, ls=":")
     ax.set_xlabel("音程分布与真实语料的距离（TV）", fontsize=8)
     ax.set_ylabel("被判为所请求省份的比例", fontsize=8)
@@ -776,7 +789,8 @@ def tab_control(derived: dict) -> None:
         shift = payload.get("transposition") or {}
         if not sweep:
             continue
-        rows.append(f"{run.replace('_s4721', '').replace('_', '·')} & "
+        label = run.replace("gene_", "网格·").replace("event_", "事件·").replace("_s4721", "")
+        rows.append(f"{label} & "
                     f"{sweep['cross_condition_tv']:.3f} & {sweep['within_condition_tv']:.3f} & "
                     f"{sweep['ratio']:.2f} & {sweep['top1']*100:.1f} & "
                     f"{transfer.get('mean_predicted_target', float('nan'))*100:.1f} & "
