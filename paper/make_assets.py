@@ -882,7 +882,7 @@ T3 自然度 & 模型 P vs 三阶 $n$-gram & $8\\times N$ & 待填 & 二项检�
 
 
 def tab_scale(derived: dict, output: Path) -> None:
-    rows = []
+    rows, seen = [], set()
     for path in sorted(output.glob("*/history.json")):
         payload = json.loads(path.read_text(encoding="utf-8"))
         config = payload["config"]
@@ -890,12 +890,18 @@ def tab_scale(derived: dict, output: Path) -> None:
             continue
         if config.get("augment") == 0:
             continue
+        key = (config["arch"]["width"], config["arch"]["depth"])
+        if key in seen:
+            continue
+        seen.add(key)
         rows.append((f"$w{config['arch']['width']}\\cdot d{config['arch']['depth']}$",
-                     f"{config['parameters']/1e6:.2f}M", f"{payload['best_loss']:.4f}",
+                     config["parameters"], f"{payload['best_loss']:.4f}",
                      f"{payload['best_epoch']}"))
     if len(rows) < 2:
         return
-    body = "\n".join(" & ".join(row) + " \\\\" for row in rows)
+    rows.sort(key=lambda row: row[1])
+    body = "\n".join(" & ".join([row[0], f"{row[1]/1e6:.2f}M", row[2], row[3]]) + " \\\\"
+                     for row in rows)
     write("tab_scale.tex", f"""\\begin{{table}}[htbp]
 \\centering
 \\caption{{规模阶梯（仅网格·条件模型，单种子）。本文不把规模当作主线，此表只用来说明
