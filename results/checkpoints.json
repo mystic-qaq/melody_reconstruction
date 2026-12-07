@@ -1,0 +1,110 @@
+{
+  "event_A_s4721": {
+    "file": "weights/event_A_s4721/checkpoint.pt",
+    "parameters": 7436384,
+    "epoch": 240,
+    "recorded_epochs": 240,
+    "configured_epochs": 240,
+    "torch_version": "2.10.0+cu128",
+    "source_sha256": "1dffcbc1e0ff7b1561e194a814b33abc518a488b3fd1950f485380da41d004e2",
+    "sha256": "9612e3204e83cd330639a5cead6fefd8a187ccc62580d12fefee10d864aa7799",
+    "bytes": 29780514,
+    "primary": true
+  },
+  "event_A_s4722": {
+    "file": "weights/event_A_s4722/checkpoint.pt",
+    "parameters": 7436384,
+    "epoch": 235,
+    "recorded_epochs": 235,
+    "configured_epochs": 240,
+    "torch_version": "2.10.0+cu128",
+    "source_sha256": "3d674c622820de32b8aa4150edeee9c2999c9db9e40aa2b7dde7cf6c0c258976",
+    "sha256": "84ba26aeffcf153049628bd60a2f8569f51969ad7483085908c10beaa04f3e13",
+    "bytes": 29780002,
+    "primary": false
+  },
+  "event_P_s4721": {
+    "file": "weights/event_P_s4721/checkpoint.pt",
+    "parameters": 7439456,
+    "epoch": 283,
+    "recorded_epochs": 283,
+    "configured_epochs": 350,
+    "torch_version": "2.10.0+cu128",
+    "source_sha256": "d121028594a95c6a2dde52b9b3894b16dad1274c3b9abf56303042406d1ac599",
+    "sha256": "babd3841c1b0733742c9dce8ce638e8f9e031bc708a54c5856e4e240a8cfd40f",
+    "bytes": 29794786,
+    "primary": true
+  },
+  "event_P_s4722": {
+    "file": "weights/event_P_s4722/checkpoint.pt",
+    "parameters": 7439456,
+    "epoch": 212,
+    "recorded_epochs": 212,
+    "configured_epochs": 240,
+    "torch_version": "2.10.0+cu128",
+    "source_sha256": "467ac2466335d315ee10b2366d189cde52fa42b732ac59420d9ba8ebf3092b88",
+    "sha256": "60e76e68240d3cd6a15923829922aafd7ee50f3cb3ab4b02fe9e4f09b38c8b6b",
+    "bytes": 29791394,
+    "primary": false
+  },
+  "gene_A_s4721": {
+    "file": "weights/gene_A_s4721/checkpoint.pt",
+    "parameters": 7164967,
+    "epoch": 239,
+    "recorded_epochs": 240,
+    "configured_epochs": 240,
+    "torch_version": "2.10.0+cu128",
+    "source_sha256": "4dc464ad0725f3d802974f57e38b359bbf299f2449c4b97e0fee2feb9df12dad",
+    "sha256": "9101dce29b8f3ca38a481faec4fcabab31eefb430ca08157d537c49bd4a67536",
+    "bytes": 28694882,
+    "primary": true
+  },
+  "gene_A_s4722": {
+    "file": "weights/gene_A_s4722/checkpoint.pt",
+    "parameters": 7164967,
+    "epoch": 240,
+    "recorded_epochs": 240,
+    "configured_epochs": 240,
+    "torch_version": "2.10.0+cu128",
+    "source_sha256": "9206dec543a57832c86c4ec60110689e51bdc1edc16c7f541fba8bdf2818a3bb",
+    "sha256": "45e8680398c4cd8e53c3c0d870af3d9997d089fed4987a1f7ced7a69192a44d1",
+    "bytes": 28694818,
+    "primary": false
+  },
+  "gene_P_s4721": {
+    "file": "weights/gene_P_s4721/checkpoint.pt",
+    "parameters": 7168039,
+    "epoch": 240,
+    "recorded_epochs": 240,
+    "configured_epochs": 240,
+    "torch_version": "2.10.0+cu128",
+    "source_sha256": "073033ae03053824aba7eade30c28081e96a9871b5fa715a1fbdd1e6a6165a4f",
+    "sha256": "0781a92dcc82b2bc97e8f341a8d00f71b8c8aa17ee76d92b1777c5dc3c2aefbf",
+    "bytes": 28707490,
+    "primary": true
+  },
+  "gene_P_s4722": {
+    "file": "weights/gene_P_s4722/checkpoint.pt",
+    "parameters": 7168039,
+    "epoch": 240,
+    "recorded_epochs": 240,
+    "configured_epochs": 240,
+    "torch_version": "2.10.0+cu128",
+    "source_sha256": "6f2f69995efc7a7aae150c97b60604eedde848efa0bf6c2d147dc0e87975ab34",
+    "sha256": "c991e32729865c3db2bb38182cb2c3ac5846b9fecd56c48a7bf987261a639c88",
+    "bytes": 28707554,
+    "primary": false
+  },
+  "gene_P_w96d3_s4721": {
+    "file": "weights/gene_P_w96d3_s4721/checkpoint.pt",
+    "parameters": 527175,
+    "epoch": 240,
+    "recorded_epochs": 240,
+    "configured_epochs": 240,
+    "torch_version": "2.10.0+cu128",
+    "source_sha256": "4b42b7a76567620f9632d2f2d0279df068b68439260eb528f92e685fda229bb8",
+    "sha256": "60415a46d491fe6458578128907d1046d407b7bae764d60b076db52d24b9dc0e",
+    "bytes": 2134626,
+    "primary": false
+  }
+}

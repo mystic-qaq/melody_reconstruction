@@ -1,0 +1,16 @@
+\begin{table}[htbp]
+\centering
+\caption{同片段配对重建。所有读数按片段平均，输入指标用于衡量原始受损程度。}
+\label{tab:paired}
+\small
+\begin{tabular}{lcccccc}
+\toprule
+编码 & $t$ & 输入音高 & 输入起点 F1 & 输出音高 & 输出起点 F1 & 整音符 \\
+\midrule
+网格 & 16 & 31.0 & 70.7 & 42.4 & 76.6 & 26.7 \\
+事件 & 16 & 8.8 & 27.5 & 26.5 & 49.1 & 9.2 \\
+事件（匹配档） & 8 & 26.8 & 42.4 & 48.5 & 61.6 & 28.5 \\
+\bottomrule
+\end{tabular}\par\smallskip
+{\footnotesize 表内单位为百分比。匹配档事件减网格的差值及配对 95\% 区间，单位为百分点。逐格音高 +6.1 [+4.2, +7.9]、起点 F1 -15.0 [-16.7, -13.2]、整音符 +1.7 [-0.2, +3.9]。\par}
+\end{table}

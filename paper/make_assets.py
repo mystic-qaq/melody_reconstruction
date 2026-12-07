@@ -17,6 +17,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.patches import Rectangle
+from matplotlib.ticker import PercentFormatter
 
 ROOT = Path(__file__).resolve().parent
 FIGURES = ROOT / "figures"
@@ -75,6 +76,10 @@ def write(name: str, text: str) -> None:
 
 def load() -> dict:
     return json.loads(DERIVED.read_text(encoding="utf-8"))
+
+
+def supplemental(name: str) -> dict:
+    return json.loads((ROOT.parent / "results" / f"{name}.json").read_text(encoding="utf-8"))
 
 
 # ----------------------------------------------------------------- quantities
@@ -268,32 +273,29 @@ def fig_training(derived: dict, output: Path) -> None:
 def fig_recon(derived: dict) -> None:
     recon = derived["recon"]
     fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.8))
-    for ax, metric, label in zip(axes, ("note_exact", "onset_pitch"),
-                                 ("整音符准确率", "被改动音符的音高准确率")):
+    levels = (8, 16, 24, 32)
+    for ax, metric, label in zip(axes, ("note_exact", "frame_pitch_unknown"),
+                                 ("整音符准确率", "被改动格的音高准确率")):
         for encoding, colour in (("gene", DEEP), ("event", OCHRE)):
             for condition, ls, mark in ((True, "-", "o"), (False, "--", "s")):
-                xs, ys, lo, hi = [], [], [], []
-                for level in (8, 16, 24, 32):
-                    m, a, b = value(recon, encoding, condition, "model", level, metric)
-                    if math.isnan(m):
-                        continue
-                    xs.append(level)
-                    ys.append(m)
-                    lo.append(a)
-                    hi.append(b)
-                if not xs:
-                    continue
-                ax.plot(xs, ys, ls, marker=mark, ms=3.2, lw=1.1, color=colour,
+                estimates = np.array([
+                    [value(recon, encoding, condition, "model", level, metric, (seed,))[0]
+                     for level in levels]
+                    for seed in (4721, 4722)
+                ])
+                ax.plot(levels, estimates.mean(axis=0), ls, marker=mark, ms=3.2, lw=1.1, color=colour,
                         label=f"{ENCODING_LABEL[encoding]}·{'P' if condition else 'A'}")
-                ax.fill_between(xs, lo, hi, color=colour, alpha=0.10, lw=0)
-            m, _, _ = value(recon, encoding, True, "identity", 16, metric)
-            if not math.isnan(m):
-                ax.axhline(m, color=colour, lw=0.7, ls=":", alpha=0.8)
-        ax.set_xticks([8, 16, 24, 32])
+                ax.fill_between(levels, estimates.min(axis=0), estimates.max(axis=0),
+                                color=colour, alpha=0.14, lw=0)
+            baseline = [value(recon, encoding, True, "identity", level, metric)[0] for level in levels]
+            ax.plot(levels, baseline, ":", marker="x", ms=3.5, color=colour, lw=0.9)
+        ax.set_xticks(levels)
         ax.set_xlabel("扰动档位 $t$", fontsize=8)
         ax.set_ylabel(label, fontsize=8)
+        ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
         ax.set_title(f"（{'a' if metric == 'note_exact' else 'b'}）{label}", fontsize=9, loc="left")
-    axes[0].legend(loc="lower left", fontsize=7)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0), ncol=4, fontsize=7)
     save(fig, "reconstruction")
 
 
@@ -306,23 +308,16 @@ def fig_style(derived: dict) -> None:
     rows = []
     for encoding in ("gene", "event"):
         for condition in (True, False):
-            best = None
-            for record in gen:
-                if record["encoding"] != encoding or record["steps"] != "steps32":
-                    continue
-                name = record["run"]
-                if ("_P_" in name) != condition:
-                    continue
-                if best is None or record["style_top1"] > best["style_top1"]:
-                    best = record
-            if best:
+            rates = [row["style_top1"] for row in gen if row["encoding"] == encoding
+                     and row["steps"] == "steps32" and ("_P_" in row["run"]) == condition]
+            if rates:
                 rows.append((f"{ENCODING_LABEL[encoding]}·{'P' if condition else 'A'}",
-                             best["style_top1"], best["style_top3"], encoding, condition, best))
+                             np.mean(rates), (max(rates) - min(rates)) / 2, encoding, condition))
     for record in derived.get("baselines") or []:
         label = {"ga": "遗传算法", "markov1": "马尔科夫(1)", "markov2": "马尔科夫(2)",
                  "markov3": "马尔科夫(3)", "iid": "一元随机"}.get(record["method"])
         if label:
-            rows.append((label, record["style_top1"], 0.0, "gene", None, record))
+            rows.append((label, record["style_top1"], 0.0, "gene", None))
     if not rows:
         return
     fig, ax = plt.subplots(figsize=(6.6, 2.9))
@@ -338,11 +333,13 @@ def fig_style(derived: dict) -> None:
             colours.append(OCHRE if row[4] else "#EBD9C4")
     positions = np.arange(len(rows))
     ax.bar(positions, values, color=colours, width=0.62, edgecolor="white", lw=0.5)
+    ax.errorbar(positions[:4], values[:4], yerr=[row[2] for row in rows[:4]], fmt="none",
+                color=INK, lw=0.8, capsize=2)
     ax.axhline(1 / 11, color=GREY, lw=0.8, ls=":")
     ax.text(-0.45, 1 / 11 + 0.01, "随机水平 9.1%", fontsize=7, color=GREY, ha="left")
     if not math.isnan(ceiling):
         ax.axhline(ceiling, color=BRICK, lw=1.0, ls="--")
-        ax.text(-0.45, ceiling + 0.018, f"真实语料天花板 {ceiling*100:.1f}%", fontsize=7,
+        ax.text(-0.45, ceiling + 0.018, f"真实语料参照 {ceiling*100:.1f}%", fontsize=7,
                 color=BRICK, ha="left")
     ax.set_xticks(positions)
     ax.set_xticklabels(labels, rotation=28, ha="right", fontsize=8)
@@ -520,7 +517,7 @@ def tab_corpus(derived: dict) -> None:
     body = "\n".join(f"{name} & {value} \\\\" for name, value in rows)
     write("tab_corpus.tex", f"""\\begin{{table}}[htbp]
 \\centering
-\\caption{{语料与两套窗口。两者由同一批曲子派生，因此编码之间的差异不来自数据。}}
+\\caption{{语料与两套窗口。两种编码共享曲库和按曲分组的切分，各自切窗和筛选。}}
 \\label{{tab:corpus}}
 \\small
 \\begin{{tabular}}{{ll}}
@@ -555,19 +552,20 @@ def tab_models(derived: dict, output: Path) -> None:
                      "P" if config["condition"] else "A",
                      f"{config['parameters']/1e6:.2f}M",
                      f"{config['train_windows']:,}",
-                     f"{payload['best_epoch']}/{config.get('epochs', payload['epochs'])}",
+                     f"{payload['best_epoch']}/{payload['epochs']}/{config['epochs']}",
                      f"{payload['best_loss']:.4f}"))
     if not rows:
         return
     body = "\n".join(" & ".join(part for part in row) + " \\\\" for row in rows)
     write("tab_models.tex", f"""\\begin{{table}}[htbp]
 \\centering
-\\caption{{八个主模型。P 与 A 只差一张省份嵌入表，其余逐张量相同。八次训练的目标轮数都是 240，只有 event·P·种子 4721 沿用了更早的 350 轮设定、实跑到 283 轮\n（表中“选定轮”一列写成 283/350）；它的检查点同样由验证集选出。验证损失只在同一编码、同一增广设置内可比：带移调增广的模型要额外推断移调量，任务更难。}}
+\\caption{{八个主模型。轮数依次为验证选定轮、原检查点保存的历史轮数、配置上限。
+验证损失仅在同一编码与增广设置内比较。}}
 \\label{{tab:models}}
 \\small
-\\begin{{tabular}}{{llcccccc}}
+\\begin{{tabular}}{{lcccccc}}
 \\toprule
-运行 & 编码 & 条件 & 参数 & 训练窗 & 选定轮 & 验证损失 \\\\
+运行 & 编码 & 条件 & 参数 & 训练窗 & 选定 / 记录 / 上限 & 验证损失 \\\\
 \\midrule
 {body}
 \\bottomrule
@@ -600,7 +598,7 @@ def tab_recon(derived: dict) -> None:
     write("tab_recon.tex", f"""\\begin{{table}}[htbp]
 \\centering
 \\caption{{重建主表：$t=16$（50\\% 扰动），四种方法在两种编码下的四个指标（\\%）。
-区间与全档位矩阵见附录~\\ref{{app:matrix}}。}}
+全档位结果见附录~\\ref{{app:matrix}}，逐种子区间随原始评测输出提供。}}
 \\label{{tab:recon}}
 \\small
 \\begin{{tabular}}{{lcccc}}
@@ -653,6 +651,42 @@ def tab_matrix(derived: dict) -> None:
 """)
 
 
+def tab_paired() -> None:
+    data = supplemental("paired_encoding")
+    matched = data["event_matched_level"]
+    rows = []
+    for kind, level, label in (("gene", 16, "网格"), ("event", 16, "事件"),
+                               ("event", matched, "事件（匹配档）")):
+        entry = data["test"][kind][str(level)]
+        metrics = [entry[source][key] for source, key in (
+            ("input", "frame_pitch"), ("input", "onset_f1"), ("output", "frame_pitch"),
+            ("output", "onset_f1"), ("output", "note_exact"))]
+        rows.append(f"{label} & {level} & " + " & ".join(f"{v * 100:.1f}" for v in metrics) + r" \\")
+    differences = data["paired_difference"][str(matched)]
+    intervals = []
+    for label, key in (("逐格音高", "frame_pitch"), ("起点 F1", "onset_f1"), ("整音符", "note_exact")):
+        estimate = differences[key]
+        intervals.append(f"{label} {estimate['mean']*100:+.1f} "
+                         f"[{estimate['low']*100:+.1f}, {estimate['high']*100:+.1f}]")
+    body = "\n".join(rows)
+    detail = "、".join(intervals)
+    write("tab_paired.tex", f"""\\begin{{table}}[htbp]
+\\centering
+\\caption{{同片段配对重建。所有读数按片段平均，输入指标用于衡量原始受损程度。}}
+\\label{{tab:paired}}
+\\small
+\\begin{{tabular}}{{lcccccc}}
+\\toprule
+编码 & $t$ & 输入音高 & 输入起点 F1 & 输出音高 & 输出起点 F1 & 整音符 \\\\
+\\midrule
+{body}
+\\bottomrule
+\\end{{tabular}}\\par\\smallskip
+{{\\footnotesize 表内单位为百分比。匹配档事件减网格的差值及配对 95\\% 区间，单位为百分点。{detail}。\\par}}
+\\end{{table}}
+""")
+
+
 def tab_gen(derived: dict) -> None:
     gen = main_gen(derived)
     if not gen:
@@ -684,13 +718,12 @@ def tab_gen(derived: dict) -> None:
         return
     write("tab_gen.tex", f"""\\begin{{table}}[htbp]
 \\centering
-\\caption{{生成：$t=32$，去噪 32 步，每省 256 条。第一列是尺子对“请求的省份”的判定；
-恢复率以真实语料天花板（{ceiling*100:.1f}\\%）为分母归一化；后四列是与真实语料的分布距离。}}
+\\caption{{从 $t=32$ 去噪 32 步，每省 256 条。归一化得分采用同一线性分类器在真实留出集的读数作为参照（约 {ceiling*100:.1f}\\%）。}}
 \\label{{tab:gen}}
 \\small
 \\begin{{tabular}}{{lcccccccc}}
 \\toprule
-模型 & top-1 & top-3 & 恢复率 & 音程 TV & 时值 TV & 密度比 & 五声 & 分布熵 \\\\
+模型 & top-1 & top-3 & 归一化 & 音程 TV & 时值 TV & 密度比 & 五声 & 分布熵 \\\\
 \\midrule
 """ + "\n".join(rows) + """
 \\bottomrule
@@ -801,7 +834,7 @@ def tab_control(derived: dict) -> None:
 \\centering
 \\caption{{可控性。第 2--4 列：同噪声换十一个条件的平均距离、同条件两次采样的平均距离、
 以及两者之比（接近 1 表示条件没起作用）。第 5 列：同噪声换条件时被判为请求省份的比例。
-第 6--7 列：风格迁移中输出被判为目标省、源省的比例。第 8 列：移调旋钮的回归斜率。}}
+第 6--7 列：从 $t=16$ 去噪后被判为目标省、源省的比例（源省和目标省不同）。第 8 列：移调旋钮的回归斜率。}}
 \\label{{tab:control}}
 \\small
 \\begin{{tabular}}{{lccccccc}}
@@ -826,7 +859,7 @@ def tab_baselines(derived: dict) -> None:
     rows = []
     for record in records:
         rows.append((" & ".join([
-            labels.get(record["method"], record["method"]), "无",
+            labels.get(record["method"], record["method"]), "适应度" if record["method"] == "ga" else "无",
             f"{record['style_top1']*100:.1f}", f"{record['distance_interval_tv']:.3f}",
             f"{record['distance_duration_tv']:.3f}"])) + " \\\\")
     grouped: dict[tuple[str, bool], list[dict]] = defaultdict(list)
@@ -843,9 +876,7 @@ def tab_baselines(derived: dict) -> None:
             f"{np.mean([r['distance_duration_tv'] for r in records]):.3f}"])) + " \\\\")
     write("tab_baselines.tex", f"""\\begin{{table}}[htbp]
 \\centering
-\\caption{{课堂四章的生成器放在同一张表里。“条件”一列说明该方法是否收到了省份；
-遗传算法直接以省份分类器为适应度，它的第一列是“骗过这把尺子”的上界，
-不能与扩散模型的条件一致性等价看待。}}
+\\caption{{课堂四章的生成器。遗传算法直接优化请求省份的分类器得分，扩散 P 将省份作为模型输入。}}
 \\label{{tab:baselines}}
 \\small
 \\begin{{tabular}}{{lcccc}}
@@ -883,35 +914,30 @@ T3 自然度 & 模型 P vs 三阶 $n$-gram & $8\\times N$ & 待填 & 二项检�
 
 
 def tab_scale(derived: dict, output: Path) -> None:
-    rows, seen = [], set()
-    for path in sorted(output.glob("*/history.json")):
+    scale = supplemental("capacity_check")
+    rows = []
+    for run, scores in scale.items():
+        path = output / run / "history.json"
+        if not path.is_file():
+            return
         payload = json.loads(path.read_text(encoding="utf-8"))
         config = payload["config"]
-        if config["encoding"] != "gene" or not config["condition"]:
-            continue
-        if config.get("augment") == 0:
-            continue
-        key = (config["arch"]["width"], config["arch"]["depth"])
-        if key in seen:
-            continue
-        seen.add(key)
         rows.append((f"$w{config['arch']['width']}\\cdot d{config['arch']['depth']}$",
                      config["parameters"], f"{payload['best_loss']:.4f}",
-                     f"{payload['best_epoch']}"))
-    if len(rows) < 2:
-        return
+                     f"{100*scores['note_exact']['mean']:.1f}",
+                     f"{100*scores['frame_pitch_unknown']['mean']:.1f}",
+                     f"{100*scores['style_top1']:.1f}", f"{scores['interval_tv']:.3f}"))
     rows.sort(key=lambda row: row[1])
-    body = "\n".join(" & ".join([row[0], f"{row[1]/1e6:.2f}M", row[2], row[3]]) + " \\\\"
+    body = "\n".join(" & ".join([row[0], f"{row[1]/1e6:.2f}M", *row[2:]]) + " \\\\"
                      for row in rows)
     write("tab_scale.tex", f"""\\begin{{table}}[htbp]
 \\centering
-\\caption{{规模阶梯（仅网格·条件模型，单种子）。本文不把规模当作主线，此表只用来说明
-主模型的容量与数据规模相称。}}
+\\caption{{网格条件模型的容量抽查。两版均为种子 4721、验证选定第 240 轮，用相同输入和配置复跑 $t=16$ 重建及 32 步生成。准确率以百分比计。}}
 \\label{{tab:scale}}
 \\small
-\\begin{{tabular}}{{lccc}}
+\\begin{{tabular}}{{lcccccc}}
 \\toprule
-架构 & 参数 & 验证损失 & 选定轮 \\\\
+架构 & 参数 & 验证损失 & 整音符 & 改动格音高 & 省份 top-1 & 音程 TV \\\\
 \\midrule
 {body}
 \\bottomrule
@@ -928,6 +954,8 @@ def numbers(derived: dict, output: Path) -> None:
     ceiling_song = (probe.get("probe") or {}).get("song_top1", float("nan"))
     ceiling_gb = (probe.get("gradient_boosting") or {}).get("window_top1", float("nan"))
     recon, gen = derived["recon"], derived["gen"]
+    paired_data = supplemental("paired_encoding")
+    example = supplemental("score_example")["levels"]["16"]
 
     def pct(value, digits: int = 1) -> str:
         if value is None or (isinstance(value, float) and math.isnan(value)):
@@ -1009,6 +1037,13 @@ def numbers(derived: dict, output: Path) -> None:
         "SustainShare": f"{(1 - 1/mean_ticks)*100:.0f}\\%",
         "TokenRatio": f"{mean_ticks:.1f}",
         "ParamCount": parameters,
+        "PairedValidCount": str(paired_data["validation_count"]),
+        "PairedTestCount": str(paired_data["test_count"]),
+        "PairedEventLevel": str(paired_data["event_matched_level"]),
+        "CaseFrameBefore": pct(example["input"]["frame_pitch"]),
+        "CaseFrameAfter": pct(example["output"]["frame_pitch"]),
+        "CaseExactBefore": pct(example["input"]["note_exact"]),
+        "CaseExactAfter": pct(example["output"]["note_exact"]),
         # probe
         "Chance": pct(1 / 11), "Majority": pct(probe.get("majority")),
         "CeilWindow": pct(ceiling), "CeilSong": pct(ceiling_song), "CeilGB": pct(ceiling_gb),
@@ -1042,6 +1077,8 @@ def numbers(derived: dict, output: Path) -> None:
         "CrossRatioA": f"{control_of('gene_A_s4721', ('sweep', 'ratio')):.2f}",
         "TransferTarget": pct(control_of("gene_P_s4721", ("transfer", "mean_predicted_target"))),
         "TransferSource": pct(control_of("gene_P_s4721", ("transfer", "mean_predicted_source"))),
+        "TransferTargetA": pct(control_of("gene_A_s4721", ("transfer", "mean_predicted_target"))),
+        "TransferSourceA": pct(control_of("gene_A_s4721", ("transfer", "mean_predicted_source"))),
         "ShiftSlope": f"{control_of('gene_P_s4721', ('transposition', 'slope')):.2f}",
         # baselines
         "StyleIID": pct(base("iid", "style_top1")), "StyleMarkovOne": pct(base("markov1", "style_top1")),
@@ -1127,10 +1164,12 @@ def main() -> None:
     tab_recon(derived)
     tab_province(derived)
     tab_matrix(derived)
+    tab_paired()
     tab_gen(derived)
     tab_control(derived)
     tab_baselines(derived)
-    tab_listening(derived)
+    if not (TABLES / "tab_listening.tex").is_file():
+        tab_listening(derived)
     tab_scale(derived, arguments.output)
     numbers(derived, arguments.output)
     abstract(derived)

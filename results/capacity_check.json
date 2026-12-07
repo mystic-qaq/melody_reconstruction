@@ -1,0 +1,44 @@
+{
+  "gene_P_w96d3_s4721": {
+    "parameters": 527175,
+    "epoch": 240,
+    "style_top1": 0.15305397727272727,
+    "interval_tv": 0.09138810707513201,
+    "note_exact": {
+      "mean": 0.24380316831666107,
+      "low": 0.23727766543871032,
+      "high": 0.25042792740983566
+    },
+    "frame_pitch_unknown": {
+      "mean": 0.26247742654986794,
+      "low": 0.2556110551441837,
+      "high": 0.26967173925522364
+    },
+    "batch_reconstruction": 192,
+    "replicates": 4,
+    "samples": 2816,
+    "n_songs": 643,
+    "n_windows": 2323
+  },
+  "gene_P_s4721": {
+    "parameters": 7168039,
+    "epoch": 240,
+    "style_top1": 0.23259943181818182,
+    "interval_tv": 0.04891881989751413,
+    "note_exact": {
+      "mean": 0.27269027706905286,
+      "low": 0.26577706853122485,
+      "high": 0.27945008996227083
+    },
+    "frame_pitch_unknown": {
+      "mean": 0.29115447584619053,
+      "low": 0.2834590590540122,
+      "high": 0.2986839016050739
+    },
+    "batch_reconstruction": 192,
+    "replicates": 4,
+    "samples": 2816,
+    "n_songs": 643,
+    "n_windows": 2323
+  }
+}

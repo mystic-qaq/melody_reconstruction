@@ -14,11 +14,11 @@ from diffusion import (
 from melody import ALPHA_BAR, GENE_VOCAB
 
 
-def constant_reverse(one_hot: torch.Tensor, start: int, seed: int) -> torch.Tensor:
+def constant_reverse(one_hot: torch.Tensor, start: int, steps: int, seed: int) -> torch.Tensor:
     """Run the reverse chain when the model's answer is a fixed one-hot on the clean data."""
     generator = torch.Generator().manual_seed(seed)
     state = torch.randint(0, GENE_VOCAB, one_hot.shape[:-1], generator=generator)
-    checkpoints = schedule(start, start)
+    checkpoints = schedule(start, steps)
     for index, step in enumerate(checkpoints):
         target = checkpoints[index + 1] if index + 1 < len(checkpoints) else 0
         probability = reverse_probabilities(
@@ -39,8 +39,20 @@ class SamplerTest(unittest.TestCase):
         for steps in (32, 16, 8, 4, 1):
             # The last bridge always returns the predicted marginal itself, so a perfect
             # denoiser is reproduced exactly even when the whole chain is one jump.
-            back = constant_reverse(one_hot, 32, seed=steps)
-            self.assertGreater(float((back == clean).float().mean()), 0.99, msg=str(steps))
+            back = constant_reverse(one_hot, 32, steps, seed=steps)
+            self.assertTrue(torch.equal(back, clean), msg=str(steps))
+
+    def test_reverse_step_matches_enumerated_categorical_bridge(self):
+        clean_probs = torch.tensor([0.11, 0.22, 0.67], dtype=torch.float64)
+        observed = 1
+        a_t, a_target = 0.2, 0.7
+        eye = torch.eye(3, dtype=clean_probs.dtype)
+        q_target = a_target * eye + (1 - a_target) / 3
+        q_jump = (a_t / a_target) * eye + (1 - a_t / a_target) / 3
+        joint = q_target * q_jump[:, observed]
+        expected = clean_probs @ (joint / joint.sum(dim=1, keepdim=True))
+        actual = reverse_probabilities(clean_probs[None, :], torch.tensor([observed]), a_t, a_target)
+        torch.testing.assert_close(actual[0], expected)
 
     def test_schedule_is_descending_and_lands_on_zero(self):
         for steps in (1, 4, 8, 16, 32):

@@ -13,8 +13,8 @@
 在真实民歌上，这种风格本身有多可辨认？
 
 数据集是《中国民歌集成》的十一个省级卷：10,228 首单声部民歌、100 万个音符、11 个省。
-模型是离散扩散（均匀替换核、闭式反向步），架构与训练对 P（含省份条件）与 A（大杂烩）
-完全一致，只差一张省份嵌入表。
+模型是均匀替换核的离散扩散。同一编码内，P 与 A 共享骨干架构，P 额外接收省份条件。
+两种编码各训练两个种子。事件编码的部分检查点训练日程不同，见论文表中的选定轮、记录轮与配置上限。
 
 ![同一段旋律的两种写法](paper/figures/encoding.png)
 
@@ -23,31 +23,24 @@
 
 ## 结论速览
 
-- **地域风格在记谱层面确实可辨。** 只用音符（不看歌词与标题），一个线性分类器在留出集上
-  以 **37.6%** 的准确率判出 11 个省（随机水平 9.1%），梯度提升树可达 **47.2%**。
-  这就是所有条件生成实验的天花板。
-- **条件注入恢复了可辨识风格的一部分，而不是全部。** 省份条件模型生成的样本有 **22.7%**
-  被判为所请求的省份（top-3 为 50.4%），大杂烩模型 **9.3%**（等于随机）；
-  以天花板为分母归一化，恢复了 **47.7%**。
-- **条件真的在改变输出，而不只是换了随机数。** 同噪声换十一个省份，输出之间的距离是同条件
-  重复采样的 **1.20 倍**（大杂烩模型 **0.99**）；跨省风格迁移把输出拉向目标省的次数是留在源省的 4 倍。
-- **编码的差别首先是通道的差别。** 同一个名义扰动率下，事件编码破坏的音乐信息远多于网格编码
-  （“不动”基线的整音符准确率 **3.1% 对 25.8%**），所以绝对准确率不可比；可比的是各自的增量、
-  token 预算（网格约 **2.5 倍**）与时间轴的稳定性。网格还多一样好处：词表 39 个符号，
-  精确的 $n$-gram 后验对照因此可行。
-- **重建要看“被改动的格子”。** 50% 扰动下整音符准确率 27.9% 对“不动”的 25.8%，差别很小；
-  但只统计被改动的格，模型 **29.9%** 对“不动”的 **0.0%**（按定义一格也恢复不了）——在真正需要推断的地方，模型确实在推断而不是在抄。
-- **共同的天花板在调式。** 音程分布与语料的距离只有 **0.042**，音级分布却是 **0.215**：
-  模型学会了“怎么走”，没学会“在哪个调上唱”。
-- **本文不使用“已知哪些位置被改动”的修复设定。** 重建就是加噪再去噪，与作业要求一致。
+- **本语料的记谱含有省份信号。** 线性分类器在真实留出集上达到 **37.6%**，梯度提升树达到 **47.2%**，随机水平为 9.1%。
+- **条件注入提高了生成的省份一致性。** 网格 P 生成样本有 **22.7%** 被判为请求省份（top-3 为 50.4%），
+  网格 A 为 **9.3%**。用同一个线性分类器在真实留出集的表现归一化，P 的得分为 **47.7%**。
+- **省份条件改变输出。** 同噪声换十一个省份，输出之间的距离是同条件重复采样的 **1.20 倍**（网格 A 为 **0.99**）。
+  从 $t=16$ 去噪做跨省迁移时，网格 P 的目标省命中率为 **16.7%**，网格 A 为 **8.5%**。网格 P 的源省命中率为 **13.2%**。
+- **编码改变了噪声落在乐谱上的方式。** 匹配验证集的输入逐格音高后，在 **129 条同源乐句**上，
+  事件版恢复更多逐格音高，网格版保留更多事件起点。整音符差值为 **+1.7 个百分点**，配对 95% 区间为 **−0.2 至 +3.9**。
+- **重建改善了部分局部信息。** 网格 P 在 50% 扰动下的整音符准确率是 27.9%，不动为 25.8%。只看被改动格，
+  网格 P 恢复 **29.9%** 的音高，三元后验基线恢复 **19.2%**。改动位置只参与评分。
+- **绝对音级分布偏差较大。** 网格 P 的音程距离为 **0.042**，绝对音级距离为 **0.215**。
+  后者同时受到全曲调高和音阶材料影响，可与四档谱例一起解读。
 
 ![重建准确率随扰动档位的变化](paper/figures/reconstruction.png)
 
 ## 论文
 
-`paper/main.pdf`，约 25 页，XeLaTeX 排版。`main.tex` 里没有一个手抄的数字：
-表由 `paper/make_assets.py` 从 `paper/derived.json` 生成，正文里引用的数来自
-`paper/numbers.tex`，同样由脚本写出。
+`paper/main.pdf` 使用 XeLaTeX 排版。主表、主图与多数实验读数由 `paper/make_assets.py` 从
+`paper/derived.json` 和 `results/` 的补充实验数据生成。四档实谱根据 MusicXML 重排。
 
 ```
 摘要 → 引言 → 课堂里的四条线索 → 两种整数写法 → 方法
@@ -94,13 +87,55 @@
 
 直接打开 [`paper/main.pdf`](paper/main.pdf)。
 
-### 重画全部图表（约 1 分钟，只需 numpy + matplotlib）
+### 从原始评测复核报告数值
+
+[`results/original_evidence.zip`](results/original_evidence.zip) 保存训练历史、逐次运行的生成与重建指标、
+基线、可控性实验结果和汇总用语料统计。风格迁移行采用从 $t=16$ 起步的复跑结果。
+每个种子的按曲重抽区间保存在对应的 `reconstruction.json` 中。
 
 ```bash
-python paper/make_assets.py --figures
+python -m zipfile -e results/original_evidence.zip output/evidence
+python collect.py --output output/evidence/output --results output/evidence/results --data output/evidence/data --out output/recollected.json
+python -c "import json; from pathlib import Path; assert json.loads(Path('output/recollected.json').read_bytes()) == json.loads(Path('paper/derived.json').read_bytes())"
 ```
 
-脚本从 `paper/derived.json` 重画 9 张图与 11 张表，另有 1 张复现命令表由 `paper/commands.py` 从检查点生成；正文与结果表里的数值都从这份 JSON 读出，不手抄。
+### 使用已训练的模型
+
+[`results/checkpoints.json`](results/checkpoints.json) 列出权重文件、验证选定轮和 SHA-256。`weights/` 提供四个主配置的种子 4721 权重，
+另含第二个种子和小网格 P 的补充检查点。导出文件保留原检查点的完整验证选定张量和历史，可直接推理。
+本地 [`weights/main_models.zip`](weights/main_models.zip) 打包了四个主权重和各自的校验信息，可直接作为提交附件。
+`weights/` 作为本地附件保存，Git 检出不会下载这些文件。
+
+```bash
+python sample.py --checkpoint weights/gene_P_s4721/checkpoint.pt --out output/rerun/gene_P_s4721 --count 256 --steps 32
+python evaluate.py --checkpoint weights/gene_P_s4721/checkpoint.pt --out output/rerun/gene_P_s4721 --levels 16 --repeats 4 --ngram
+python gen_eval.py --input output/rerun/gene_P_s4721 --out output/rerun/gene_P_s4721
+python controllability.py --checkpoint weights/gene_P_s4721/checkpoint.pt --out output/rerun
+```
+
+`sample.py` 只需要模型权重。重建以及生成指标需要先准备语料和已附的 [`results/province_probe.npz`](results/province_probe.npz)。
+在不同 GPU、PyTorch 或批大小上重新抽样时，逐样本输出可能变化。原始报告数字用上面的评测归档复核。
+
+### 补充实验与谱例
+
+```bash
+python audit_experiments.py
+python paper/case_score.py
+```
+
+同片段配对结果见 [`results/paired_encoding.json`](results/paired_encoding.json)，四档谱例见
+[`media/score_example/`](media/score_example/) 及 [`results/score_example.json`](results/score_example.json)。
+生成五线谱 PDF 需要 `verovio` 与 `pymupdf`。`t=16` 用 [`results/score_t16.npz`](results/score_t16.npz) 中归档的单条输出。
+容量抽查用上面的推理命令分别评估 `gene_P_s4721` 和 `gene_P_w96d3_s4721`，重建统一使用 `--batch 192` 并省略 `--ngram`。
+数值见 [`results/capacity_check.json`](results/capacity_check.json)。
+
+### 重画图表
+
+```bash
+python paper/make_assets.py --figures --output output/evidence/output
+```
+
+`--output` 指向上一节解包出的评测目录。编码示意和语料统计图还需要准备后的 `data/`。
 
 ### 跑单元检查（不需要数据，不需要 GPU）
 
@@ -108,8 +143,8 @@ python paper/make_assets.py --figures
 python -m unittest discover -s tests -t .
 ```
 
-二十一个检查覆盖编码往返、词表覆盖、指标恒等性、五声契合度、尺子可分性、
-**反向链对完美去噪器的 100% 还原**（这是采样器正确性的判据）、
+二十三项检查覆盖编码往返、词表覆盖、指标恒等性、五声契合度、尺子可分性、
+枚举验证类别后验、反向链对完美去噪器的还原、
 条件模型与非条件模型除省份表外逐张量相同、移调只动音高不动延长等。
 
 ### 完整复现
@@ -122,6 +157,7 @@ python encode.py  --data data
 python jobs.py                     # 8 个主模型 + 4 个附录运行，自动分配 GPU
 python jobs_eval.py                # 生成、重建、指标、可控性
 python baselines.py --out output/baseline
+python gen_eval.py --input output/baseline --out output/baseline
 python collect.py --output output --out paper/derived.json
 python paper/commands.py           # 复现命令由检查点的 config 反向生成
 python paper/make_assets.py --figures
@@ -158,7 +194,7 @@ Fleiss κ、受训/未受训分层与 Fisher 精确检验）。
 ## 数据与许可
 
 - **语料**：来自《中国民歌集成》数字化发行包（ACFS v261104，11 个省级卷）。版权与使用条款以上游为准，
-  本仓库只提供下载指引与 SHA-256 校验，不转载任何原始谱面。
+  本仓库提供下载指引、SHA-256 校验值及报告使用的少量节选谱例。
 - **代码与论文**：MIT，见 [LICENSE](LICENSE)。
 
 ## 已知边界
@@ -169,7 +205,7 @@ Fleiss κ、受训/未受训分层与 Fisher 精确检验）。
   但真人的判定需要人来完成；论文表 8 给的是待填骨架，不是结果。
 - 表示是单声部、无歌词、无装饰音、无力度与速度；“民歌的韵味”这一层没有被建模。
 - 省份是“地域风格”的粗糙代理：一个省内还有方言区、体裁与题材的差异。
-- 每配置两个训练种子，置信区间覆盖测试集抽样与种子差异，但不覆盖语料本身的抽样。
-- 省份一致性的分母是**线性尺子**的准确率（37.6%），不是人类听者的准确率。
-  更强的分类器能到 47.2%，因此“恢复率”是一个偏保守的估计。
+- 每配置两个训练种子。重建图上的阴影表示两个种子的范围，按曲自助区间另附在原始评测记录中。
+- 归一化省份一致性采用同一线性分类器在真实留出集的准确率（约 37.6%）为参照。
+  换用其他分类器时，需要同时重测真实和生成样本。
 - 遗传算法直接以尺子为适应度，它的分数是“骗过这把尺子”的上界，不能与扩散模型的条件一致性等价看待。

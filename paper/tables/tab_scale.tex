@@ -1,15 +1,14 @@
 \begin{table}[htbp]
 \centering
-\caption{规模阶梯（仅网格·条件模型，单种子）。本文不把规模当作主线，此表只用来说明
-主模型的容量与数据规模相称。}
+\caption{网格条件模型的容量抽查。两版均为种子 4721、验证选定第 240 轮，用相同输入和配置复跑 $t=16$ 重建及 32 步生成。准确率以百分比计。}
 \label{tab:scale}
 \small
-\begin{tabular}{lccc}
+\begin{tabular}{lcccccc}
 \toprule
-架构 & 参数 & 验证损失 & 选定轮 \\
+架构 & 参数 & 验证损失 & 整音符 & 改动格音高 & 省份 top-1 & 音程 TV \\
 \midrule
-$w96\cdot d3$ & 0.53M & 0.7855 & 240 \\
-$w256\cdot d6$ & 7.17M & 0.7628 & 240 \\
+$w96\cdot d3$ & 0.53M & 0.7855 & 24.4 & 26.2 & 15.3 & 0.091 \\
+$w256\cdot d6$ & 7.17M & 0.7628 & 27.3 & 29.1 & 23.3 & 0.049 \\
 \bottomrule
 \end{tabular}
 \end{table}

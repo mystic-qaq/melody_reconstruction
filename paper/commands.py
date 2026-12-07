@@ -43,7 +43,7 @@ def main(arguments) -> None:
 \\caption{{每个运行的训练命令，由检查点内的 config 反向生成（\\code{{paper/commands.py}}），
 不是手写。}}
 \\label{{tab:commands}}
-\\begin{{tabular}}{{p{{0.22\\linewidth}}p{{0.72\\linewidth}}}}
+\\begin{{tabular}}{{@{{}}>{{\\raggedright\\arraybackslash}}p{{0.22\\linewidth}}>{{\\raggedright\\arraybackslash}}p{{0.72\\linewidth}}@{{}}}}
 \\toprule
 运行 & 命令 \\\\
 \\midrule

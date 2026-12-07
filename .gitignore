@@ -2,6 +2,7 @@
 archives/
 data/
 runs/
+weights/
 output/
 logs/
 .tmptest/
