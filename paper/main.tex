@@ -1,5 +1,5 @@
 % !TEX program = xelatex
-\documentclass[11pt,a4paper]{ctexart}
+\documentclass[11pt,a4paper,fontset=none]{ctexart}
 
 % ---------------------------------------------------------------- 版面
 \usepackage[left=2.5cm,right=2.5cm,top=2.6cm,bottom=2.6cm]{geometry}
@@ -7,9 +7,9 @@
 \setlength{\parskip}{0.15em}
 
 % ---------------------------------------------------------------- 字体
-\setCJKmainfont{SimSun}[AutoFakeBold=2.4]
-\setCJKsansfont{SimHei}[AutoFakeBold=2.0]
-\setCJKmonofont{FangSong}
+\IfFontExistsTF{SimSun}{\setCJKmainfont{SimSun}[AutoFakeBold=2.4]}{\setCJKmainfont{Noto Serif CJK SC}[FontIndex=2,BoldFont={Noto Serif CJK SC Bold},BoldFeatures={FontIndex=2}]}
+\IfFontExistsTF{SimHei}{\setCJKsansfont{SimHei}[AutoFakeBold=2.0]}{\setCJKsansfont{Noto Sans CJK SC}[FontIndex=2,BoldFont={Noto Sans CJK SC Bold},BoldFeatures={FontIndex=2}]}
+\IfFontExistsTF{FangSong}{\setCJKmonofont{FangSong}}{\setCJKmonofont{Noto Sans Mono CJK SC}}
 
 % ---------------------------------------------------------------- 数学与图表
 \usepackage{amsmath,amssymb,mathtools}
@@ -28,7 +28,7 @@
 
 \hypersetup{
   pdftitle={单声部旋律的两种离散表示：符号扩散模型中的编码、条件与地域风格},
-  pdfauthor={《音乐与数学》课程研究题 3},
+  pdfauthor={《音乐与数学》课程研究题 3 · 第1组},
   pdfkeywords={符号音乐；离散扩散模型；基因编码；条件生成；地域风格；中国民歌},
 }
 
@@ -64,7 +64,7 @@
   subsubsection/afterskip  = 4pt,
 }
 
-\newcommand{\paperauthor}{《音乐与数学》课程研究题 3 · 第【x】组}
+\newcommand{\paperauthor}{《音乐与数学》课程研究题 3 · 第1组}
 \newcommand{\abar}{\bar\alpha}
 \newcommand{\xt}{x_t}
 \newcommand{\xzero}{x_0}
@@ -103,7 +103,12 @@
 \noindent{\small\textbf{关键词：}\ 符号音乐；离散扩散模型；基因编码；条件生成；地域风格；中国民歌}
 
 \vspace{3pt}
-\noindent{\small\textbf{小组分工附注：}\ 【提交前请组长填写组号、成员姓名及各自实际分工；例如：成员 A（语料清洗与离散编码）、成员 B（扩散模型训练与可控性实验）、成员 C（基线对比与统计推断）、成员 D（乐谱重排、双盲听感装置与论文撰写）。】}
+\noindent{\small\textbf{小组分工附注（第1组）：}\\
+徐洋：负责实验设计与主要代码实现、实验结果整理与分析、论文撰写及统稿。\\
+胡宇航：核验并修改代码（主要涉及扩散模型训练与可控性实验），核验实验结果并提出修改意见，参与听感实验并反馈生成效果。\\
+张泽：负责实际试听生成和重排后的音乐片段，从省份判断、重建合理性和和谐度等维度给出主观听感评价。\\
+石祖鸣：负责试听加噪重排的音乐，参与音乐听感实验、省份判断和人声判断及评估。\\
+郭思博：参与双盲听感实验，完成听者判定并提交数据，反馈听感体验与改进建议，探讨实验数据处理方式。}
 
 \vspace{2pt}
 \hrule height 0.4pt
